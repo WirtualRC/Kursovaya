@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from flask import Flask, jsonify, send_from_directory
 from flask.json.provider import DefaultJSONProvider
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import load_config
 from .db import Database
@@ -32,6 +33,9 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.json = JSONProvider(app)
     app.config.update(load_config())
     app.config.update(overrides or {})
+
+    if app.config["BEHIND_PROXY"]:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     app.extensions["db"] = Database(app.config["DATABASE_URL"], schema=app.config["DB_SCHEMA"])
 
