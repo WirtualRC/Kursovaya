@@ -1,0 +1,95 @@
+/* Игровое поле: вид из темы «Классика» прототипа и анимации появления фигур.
+   Крестик пишется двумя чертами, квадрат закрашивается сверху вниз. */
+.board {
+  --anim-stroke: 0.22s; /* одна черта крестика */
+  --anim-lift: 0.08s;   /* пауза между чертами — ручку переносят */
+  --anim-paint: 0.5s;   /* закраска квадрата */
+  display: block; width: 100%; height: 100%; user-select: none; border-radius: 4px;
+}
+
+.board .cell--light { fill: var(--tile-light); }
+.board .cell--dark { fill: var(--tile-dark); }
+
+/* Переливание клеток: каждая клетка изредка плавно меняет тон на соседний и возвращается.
+   Период и сдвиг у клеток разные (--rnd1, --rnd2 из Board.jsx), поэтому смена выглядит случайной.
+   Отрицательная задержка — чтобы поле «жило» сразу, а не начинало всё одновременно. */
+.board .cell {
+  --shimmer-min: 4s;
+  --shimmer-spread: 9s;
+  animation: var(--shimmer) calc(var(--shimmer-min) + var(--rnd1) * var(--shimmer-spread)) ease-in-out
+    calc(var(--rnd2) * -20s) infinite;
+}
+.board .cell--light { --shimmer: tile-to-dark; }
+.board .cell--dark { --shimmer: tile-to-light; }
+@keyframes tile-to-dark {
+  0%, 30%, 70%, 100% { fill: var(--tile-light); }
+  50% { fill: var(--tile-dark); }
+}
+@keyframes tile-to-light {
+  0%, 30%, 70%, 100% { fill: var(--tile-dark); }
+  50% { fill: var(--tile-light); }
+}
+
+.board .grid { stroke: #00000010; stroke-width: 0.02; fill: none; }
+.board .wall { stroke: var(--wall); stroke-width: 0.13; stroke-linecap: round; fill: none; }
+.board .border { stroke: var(--wall); stroke-width: 0.13; fill: none; }
+.board .cell--last { fill: var(--last); }
+.board .hint--move { fill: var(--hint); }
+.board .hint--capture { fill: none; stroke: var(--hint); stroke-width: 0.08; }
+.board .piece--cross { stroke-width: 0.13; stroke-linecap: round; fill: none; }
+.board .piece--cross.piece--blue { stroke: var(--blue); }
+.board .piece--cross.piece--red { stroke: var(--red); }
+.board .piece--square { rx: 0.06; }
+.board .piece--square.piece--blue { fill: var(--blue); }
+.board .piece--square.piece--red { fill: var(--red); }
+.board .ghost { opacity: 0.4; pointer-events: none; }
+.board .coord { font-size: 0.32px; fill: var(--muted); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.board .hit { fill: transparent; }
+.board--interactive .hit--legal { cursor: pointer; }
+.board--interactive .hit--legal:hover { fill: #ffffff26; }
+
+/* Крестик: первая черта, пауза, вторая черта. Каждая черта — свой путь с pathLength="1". */
+.board .fresh--place .piece--cross .stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: vb-stroke var(--anim-stroke) cubic-bezier(0.45, 0, 0.55, 1) forwards;
+}
+.board .fresh--place .piece--cross .stroke--2 {
+  animation-delay: calc(var(--anim-stroke) + var(--anim-lift));
+}
+@keyframes vb-stroke { to { stroke-dashoffset: 0; } }
+
+/* Квадрат: видимая часть растёт сверху вниз, как при закрашивании клетки. */
+.board .fresh--capture .piece--square {
+  clip-path: inset(0 0 100% 0);
+  animation: vb-paint var(--anim-paint) linear forwards;
+}
+@keyframes vb-paint { to { clip-path: inset(0 0 0 0); } }
+
+/* Старый крестик исчезает ровно там, где его уже закрасили.
+   Крестик меньше квадрата, поэтому граница начинает двигаться по нему чуть позже и раньше заканчивает. */
+.board .covered {
+  animation: vb-unpaint var(--anim-paint) linear forwards;
+  pointer-events: none;
+}
+@keyframes vb-unpaint {
+  0%, 14% { clip-path: inset(0 0 0 0); }
+  86%, 100% { clip-path: inset(100% 0 0 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board .cell { animation: none; }
+  .board .fresh .stroke,
+  .board .fresh .piece--square { animation: none !important; stroke-dashoffset: 0; clip-path: none; }
+  .board .covered { display: none; }
+}
+
+/* Миниатюра схемы поля: без анимаций и координат. */
+.map-thumb { display: block; width: 100%; height: auto; border-radius: 4px; background: var(--tile-light); }
+.map-thumb .wall, .map-thumb .border { stroke: var(--wall); fill: none; stroke-linecap: round; }
+.map-thumb .cell--dark { fill: var(--tile-dark); }
+.map-thumb .piece--cross { fill: none; stroke-linecap: round; }
+.map-thumb .piece--cross.piece--blue { stroke: var(--blue); }
+.map-thumb .piece--cross.piece--red { stroke: var(--red); }
+.map-thumb .piece--square.piece--blue { fill: var(--blue); }
+.map-thumb .piece--square.piece--red { fill: var(--red); }

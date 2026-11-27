@@ -1,0 +1,39 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { tournamentsApi } from "../../api/index.js";
+import { Loader, Tabs } from "../../components/common.jsx";
+import { IconPlus } from "../../components/icons.jsx";
+import { useRequest } from "../../hooks/useRequest.js";
+import TournamentTable from "./TournamentTable.jsx";
+
+const FILTERS = [
+  { id: "registration", label: "Регистрация" },
+  { id: "in_progress", label: "Идут" },
+  { id: "finished", label: "Завершены" },
+  { id: "cancelled", label: "Отменены" },
+  { id: "all", label: "Все" },
+];
+
+/** /tournaments — список турниров с фильтром по статусу (?status=…). */
+export default function TournamentsPage() {
+  const [params, setParams] = useSearchParams();
+  const status = FILTERS.some((f) => f.id === params.get("status")) ? params.get("status") : "registration";
+  const { data, loading, error } = useRequest(() => tournamentsApi.list(status === "all" ? undefined : status), [status]);
+
+  return (
+    <div className="page">
+      <div className="page__head">
+        <div>
+          <h1>Турниры</h1>
+          <p className="muted">Круговая система: каждый участник играет с каждым один раз.</p>
+        </div>
+        <Link className="btn btn--primary" to="/tournaments/new">
+          <IconPlus /> Создать турнир
+        </Link>
+      </div>
+      <Tabs items={FILTERS} value={status} onChange={(id) => setParams({ status: id }, { replace: true })} />
+      <Loader loading={loading} error={error}>
+        {data && <TournamentTable items={data} />}
+      </Loader>
+    </div>
+  );
+}
