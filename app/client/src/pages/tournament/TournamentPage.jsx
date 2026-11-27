@@ -12,10 +12,11 @@ import { GAME_STATUS, TOURNAMENT_STATUS, isGameLive, mapLabel, mapTitle, resultS
 
 const POLL_MS = 10000;
 
-/** Ссылка на партию тура: своя незавершённая — «К своей партии», завершённая — запись, идущая чужая — наблюдение. */
-function GameLink({ game, userId }) {
+/** Ссылка на партию тура: своя незавершённая в начавшемся туре — «К своей партии»,
+ *  завершённая — запись, идущая чужая — наблюдение. */
+function GameLink({ game, userId, started }) {
   const mine = game.blue.id === userId || game.red.id === userId;
-  if (isGameLive(game.status))
+  if (isGameLive(game.status) && started)
     return mine ? (
       <Link className="btn btn--primary btn--sm" to={`/game/${game.id}`}>
         К своей партии
@@ -54,7 +55,7 @@ function Rounds({ rounds, userId }) {
                     {g.status === "not_played" ? "неявка" : g.map ? mapLabel(g.map) : ""}
                   </td>
                   <td className="actions-cell">
-                    <GameLink game={g} userId={userId} />
+                    <GameLink game={g} userId={userId} started={!!r.starts_at} />
                   </td>
                 </tr>
               ))}
