@@ -224,3 +224,11 @@ def test_cannot_queue_with_unfinished_game(match, sock, pool_map):
     live, blue, red = match
     assert blue.emit("queue:join", {"map_id": live.row["map_id"]}, callback=True)["error"] == \
         "У вас есть незавершённая партия"
+
+
+def test_action_declines_opponents_draw_offer(match):
+    live, blue, red = match
+    red.emit("game:draw_offer", {"id": live.id}, callback=True)
+    play_series(live, blue)
+    assert events(red, "game:draw_declined")[0]["by"] == "blue"
+    assert live.draw_offer is None

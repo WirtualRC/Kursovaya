@@ -133,7 +133,10 @@ class GameManager:
 
             token = format_action(action)
             live.row["record"] = append_record(live.row["record"], action)
-            live.draw_offer = None
+            # Действие в ответ на предложение ничьей — отказ от него.
+            declined = live.draw_offer == live.opponent(color)
+            if declined:
+                live.draw_offer = None
             if live.game.over:
                 self._finish(live, token)
                 return
@@ -142,6 +145,8 @@ class GameManager:
                 " WHERE id = %(id)s", {"t": token, "id": live.id})
             self.hub.emit("game:update", live.update_json(action), to=game_room(live.id))
             self.hub.emit("game:legal", live.legal_json(), to=color_room(live.id, live.game.turn))
+            if declined:
+                self.hub.emit("game:draw_declined", {"id": live.id, "by": color}, to=game_room(live.id))
 
     def resign(self, user_id: int, game_id: int) -> None:
         live, color = self._player_game(user_id, game_id)
