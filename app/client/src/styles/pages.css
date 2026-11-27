@@ -1,0 +1,104 @@
+/* Остальные экраны: страницы со списками, карточки карт, профиль, турниры, вход. */
+.page { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+.page--narrow { max-width: 760px; }
+.page__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 18px; flex-wrap: wrap; }
+.page__head p { margin: 0; }
+.center-card { display: flex; justify-content: center; padding-top: 48px; }
+.center-card .card { width: 100%; }
+.card { background: var(--panel); border-radius: 8px; box-shadow: 0 2px 10px #0003; }
+.section { margin-top: 28px; }
+.section--narrow { max-width: 560px; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+.toolbar { display: flex; gap: 12px; margin-bottom: 14px; }
+.toolbar .input { max-width: 360px; }
+.description { white-space: pre-line; max-width: 760px; }
+.big-code { font-size: 56px; font-weight: 800; color: var(--muted); line-height: 1; }
+
+/* ---------- карточки карт */
+.map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.map-grid--small { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.map-grid--locked .map-card:not(.map-card--selected) { opacity: .5; }
+.map-card {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left;
+  background: var(--panel); border: 2px solid transparent; border-radius: 10px; padding: 10px; cursor: pointer;
+  box-shadow: 0 2px 10px #0003; transition: border-color .12s, transform .12s;
+}
+.map-card:hover:not(:disabled):not(.map-card--static) { border-color: #ffffff30; }
+.map-card:disabled { cursor: default; opacity: .6; }
+.map-card--selected { border-color: var(--primary) !important; }
+.map-card--static { cursor: default; }
+.map-card__name { font-weight: 700; font-size: 15px; }
+.map-card__meta { font-size: 13px; color: var(--muted); }
+.map-card__check { position: absolute; top: 6px; right: 6px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 15px; box-shadow: 0 2px 6px #0006; }
+.map-card__random { aspect-ratio: 1; display: grid; place-items: center; font-size: 56px; color: var(--muted); background: repeating-linear-gradient(45deg, #ffffff08 0 12px, #ffffff03 12px 24px); border-radius: 4px; }
+.map-card--random .map-card__hit { position: absolute; inset: 0; background: none; border: 0; cursor: pointer; border-radius: 10px; }
+.map-card__size { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.map-card--check:focus-within { outline: 2px solid #81b64c80; outline-offset: 1px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.map-card--static.map-card--random { justify-content: center; min-height: 100px; }
+.map-preview { width: 200px; }
+.thumb-cell { width: 72px; }
+.thumb-cell .map-thumb { width: 56px; }
+
+/* ---------- играть */
+.play-bar { position: sticky; bottom: 0; margin-top: 20px; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 30%); }
+.play-bar__go { max-width: 420px; display: flex; margin: 0 auto; }
+.search { display: flex; align-items: center; gap: 16px; padding: 14px 18px; max-width: 560px; margin: 0 auto; }
+.search__text { flex: 1; display: flex; flex-direction: column; }
+.search__spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #ffffff20; border-top-color: var(--primary); animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- профиль */
+.profile-head { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
+.profile-head h1 { margin: 0; }
+.profile-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.profile-grid .card { padding: 16px 18px; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.stats--wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: 24px; }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 12px 14px; }
+.stat.card { background: var(--panel); }
+.stat__value { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stat__label { font-size: 13px; color: var(--muted); }
+.outcome { font-weight: 700; }
+.outcome--win { color: #9fd26a; }
+.outcome--loss { color: #ff8a80; }
+.outcome--draw { color: var(--muted); }
+
+.rating-chart { width: 100%; height: auto; display: block; }
+.rating-chart__grid { stroke: #ffffff12; stroke-width: 1; }
+.rating-chart__label { fill: var(--muted); font-size: 11px; text-anchor: end; dominant-baseline: central; }
+.rating-chart__label--x { text-anchor: start; dominant-baseline: auto; }
+.rating-chart__label--end { text-anchor: end; }
+.rating-chart__line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.rating-chart__area { fill: #81b64c1f; }
+.rating-chart__dot { fill: var(--panel); stroke: var(--primary); stroke-width: 2; }
+.rating-chart__dot:hover { fill: var(--primary); }
+.chart-empty { padding: 40px 0; text-align: center; }
+
+/* ---------- турниры */
+.tournament__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tournament-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 24px; align-items: start; }
+.rounds { display: flex; flex-direction: column; gap: 12px; }
+.round { overflow: hidden; }
+.round__head { display: flex; justify-content: space-between; padding: 10px 12px; background: var(--panel-2); }
+.round .table { box-shadow: none; border-radius: 0; }
+.round .table tr:first-child td { border-top: 0; }
+.round__bye { padding: 8px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.participants { margin: 0; padding: 12px 12px 12px 36px; background: var(--panel); border-radius: 8px; }
+.participants li { padding: 3px 0; }
+
+/* ---------- вход и регистрация */
+.auth { display: flex; justify-content: center; padding: 56px 16px; }
+.auth__card { width: min(400px, 100%); padding: 28px 28px 22px; }
+.auth__card h1 { text-align: center; margin-bottom: 18px; }
+.auth__logo { display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.auth__footer { text-align: center; margin-top: 18px; font-size: 14px; }
+
+@media (max-width: 900px) {
+  .profile-grid, .tournament-grid { grid-template-columns: 1fr; }
+  .table { display: block; overflow-x: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search__spinner { animation-duration: 3s; }
+}
