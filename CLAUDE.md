@@ -33,4 +33,8 @@
 npm install
 npm run dev
 npm run build
+npm test
 ```
+
+Второй игрок для ручной проверки — `app/server/tools/fake_player.py`; замеры — `tools/measure.py`, `tools/load_test.py`.
+Тестовые учётные записи — в `app/README.md`. Контракт клиента и сервера — `app/API.md`.
