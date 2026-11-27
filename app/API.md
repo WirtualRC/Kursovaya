@@ -44,7 +44,9 @@ GameView = {
   turn: "blue" | "red", series, actions_left, clocks: Clocks,
   you: "blue" | "red" | null,           // null — наблюдатель
   connection: { blue: { connected, deadline }, red: { connected, deadline } }, // deadline — ISO, когда наступит техническое поражение
-  draw_offer: "blue" | "red" | null
+  draw_offer: "blue" | "red" | null,
+  // только для запланированной турнирной партии:
+  no_show_deadline: string | undefined  // ISO, когда неявившемуся засчитают поражение
 }
 ```
 
