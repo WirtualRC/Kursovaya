@@ -1,0 +1,143 @@
+/* Экран «Играть» и вызовы: карточка случайной карты, панели поиска, поиск игрока,
+   диалог вызова, стопка вызовов в углу. Только переменные темы «Классика». */
+
+/* ---------- раскладка экрана «Играть» */
+.play-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px 24px;
+  grid-template-areas: "hero aside" "pool aside";
+  align-items: start;
+}
+.play-layout__hero { grid-area: hero; }
+.play-layout__pool { grid-area: pool; margin-top: 8px; }
+.play-layout__pool h2 { margin-bottom: 4px; }
+.play-layout__aside {
+  grid-area: aside; display: flex; flex-direction: column; gap: 16px;
+  position: sticky; top: calc(var(--topbar) + 16px);
+}
+
+.play-panel { padding: 16px 18px; }
+.play-panel h2 { margin-bottom: 10px; }
+.play-panel__choice { font-weight: 600; margin: 0 0 14px; }
+.play-panel__text { font-size: 14px; margin: 0 0 12px; }
+
+/* ---------- случайная карта — основной режим */
+.hero {
+  position: relative; display: flex; gap: 22px; padding: 22px; cursor: pointer;
+  border: 2px solid #81b64c66;
+  background: linear-gradient(135deg, #81b64c1f, transparent 55%), var(--panel);
+  transition: border-color .12s;
+}
+.hero:hover:not(.hero--disabled) { border-color: #81b64ca6; }
+.hero--selected { border-color: var(--primary); box-shadow: 0 0 0 3px #81b64c33, 0 2px 10px #0003; }
+.hero--disabled { cursor: default; }
+.hero--disabled:not(.hero--selected) { opacity: .6; }
+.hero__art {
+  width: 150px; aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 8px;
+  font-size: 64px; color: var(--primary);
+  background: repeating-linear-gradient(45deg, #ffffff0d 0 14px, #ffffff04 14px 28px), var(--panel-2);
+}
+.hero__body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.hero__badge {
+  font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
+  color: #d8f0c0; background: #81b64c40; border-radius: 10px; padding: 2px 10px;
+}
+.hero__title { font-size: 24px; font-weight: 800; margin: 0; }
+.hero__text { color: #ffffffb3; margin: 0; }
+.hero__sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.hero__meta { font-size: 14px; color: var(--muted); }
+.hero__meta b { color: var(--text); }
+
+.size-chip {
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); border-radius: 6px;
+  padding: 5px 10px; font-size: 13px; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.size-chip:hover:not(:disabled) { color: var(--text); border-color: #ffffff40; }
+.size-chip--on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.size-chip--on:hover:not(:disabled) { color: #fff; border-color: var(--primary); }
+.size-chip:disabled { cursor: default; }
+
+/* ---------- состояние поиска в панели */
+.search--panel { padding: 0; max-width: none; flex-wrap: wrap; }
+.search--panel .search__text { min-width: 160px; font-size: 14px; }
+
+/* ---------- поиск игрока по имени */
+.psearch { display: flex; flex-direction: column; gap: 6px; }
+.psearch__list { list-style: none; margin: 0; padding: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+.psearch__item {
+  width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none; text-align: left;
+  padding: 7px 8px; border-radius: 4px; cursor: pointer; font-size: 14px;
+}
+.psearch__item--active:not(:disabled) { background: #ffffff12; }
+.psearch__item:disabled { cursor: not-allowed; opacity: .6; }
+.psearch__name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.psearch__hint { font-size: 12px; color: var(--muted); }
+.psearch__empty { padding: 7px 8px; font-size: 14px; }
+
+.online { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.online__dot { width: 8px; height: 8px; border-radius: 50%; background: #6b6862; flex: none; }
+.online--on .online__dot { background: var(--ok); box-shadow: 0 0 0 3px #81b64c2e; }
+.online--on { color: #b6e28a; }
+
+.error-text { color: #ff9d94; font-size: 13px; }
+
+/* ---------- диалог вызова */
+.ch-dialog { display: flex; flex-direction: column; gap: 14px; }
+.ch-dialog .modal__actions { margin-top: 4px; }
+.opponent { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ch-maps { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ch-maps legend { font-size: 13px; color: var(--muted); font-weight: 600; padding: 0; margin-bottom: 6px; }
+.ch-option {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel-2);
+}
+.ch-option--on { border-color: var(--primary); }
+.ch-option input[type="radio"] { accent-color: var(--primary); margin: 0; }
+.ch-option__title { flex: 1; font-weight: 600; font-size: 14px; }
+.ch-option select { max-width: 200px; }
+.ch-preview { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.ch-preview .map-thumb { width: 72px; flex: none; }
+.ch-note { font-size: 13px; margin: 0; }
+.ch-note--warn { color: #ffcdc7; }
+.ch-wait { display: flex; align-items: center; gap: 12px; }
+.ch-wait__text { flex: 1; display: flex; flex-direction: column; font-size: 14px; }
+.ch-result { margin: 0; color: #ffffffcc; }
+
+.ch-timer { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ch-bar { display: block; height: 3px; border-radius: 2px; background: #ffffff14; overflow: hidden; }
+.ch-bar__fill { display: block; height: 100%; background: var(--primary); transform-origin: left; transition: transform .25s linear; }
+
+/* ---------- стопка вызовов в углу (под верхним меню; уведомления о турах — внизу справа) */
+.ch-stack {
+  position: fixed; top: calc(var(--topbar) + 12px); right: 16px; z-index: 16;
+  display: flex; flex-direction: column; gap: 10px; width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--topbar) - 24px); overflow-y: auto;
+}
+.ch-card {
+  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  background: var(--panel); border-left: 4px solid var(--muted); border-radius: 8px; box-shadow: 0 10px 30px #0008;
+  font-size: 14px; animation: pop .2s ease;
+}
+.ch-card--incoming { border-left-color: var(--primary); }
+.ch-card--notice { padding-right: 36px; }
+.ch-card__title { line-height: 1.35; }
+.ch-card__meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
+.ch-card__meta .ch-timer { color: var(--text); }
+.ch-card__actions { display: flex; gap: 8px; }
+.ch-card__close { position: absolute; top: 8px; right: 8px; font-size: 16px; }
+
+.profile-head .ch-profile-btn { margin-left: auto; }
+
+@media (max-width: 900px) {
+  .play-layout { grid-template-columns: 1fr; grid-template-areas: "hero" "aside" "pool"; }
+  .play-layout__aside { position: static; }
+}
+
+@media (max-width: 600px) {
+  .hero { flex-direction: column; gap: 14px; padding: 16px; }
+  .hero__art { width: 100%; aspect-ratio: auto; height: 96px; font-size: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-card { animation: none; }
+  .ch-bar__fill { transition: none; }
+}

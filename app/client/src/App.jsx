@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext.jsx";
 import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/guards.jsx";
 import { SocketProvider } from "./socket/SocketContext.jsx";
+import { ChallengesProvider } from "./challenges/ChallengesContext.jsx";
 import Layout from "./components/Layout.jsx";
 import { LoginPage, RegisterPage } from "./pages/AuthPages.jsx";
 import HomePage from "./pages/HomePage.jsx";
@@ -26,33 +27,35 @@ export default function App() {
     <BrowserRouter future={ROUTER_FUTURE}>
       <AuthProvider>
         <SocketProvider>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route element={<GuestOnly />}>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-              </Route>
-              {/* Открыто и гостю: только просмотр. */}
-              <Route index element={<HomePage />} />
-              <Route path="/game/:id" element={<GamePage />} />
-              <Route path="/games/:id" element={<ReplayPage />} />
-              <Route path="/watch" element={<WatchPage />} />
-              <Route path="/rating" element={<RatingPage />} />
-              <Route path="/users/:username" element={<ProfilePage />} />
-              <Route path="/tournaments" element={<TournamentsPage />} />
-              <Route path="/tournaments/:id" element={<TournamentPage />} />
-              <Route element={<RequireAuth />}>
-                <Route path="/play" element={<PlayPage />} />
-                <Route path="/tournaments/new" element={<TournamentFormPage />} />
-                <Route path="/tournaments/:id/edit" element={<TournamentFormPage />} />
-                <Route path="/maps" element={<MyMapsPage />} />
-                <Route element={<RequireAdmin />}>
-                  <Route path="/admin" element={<AdminPage />} />
+          <ChallengesProvider>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route element={<GuestOnly />}>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
                 </Route>
+                {/* Открыто и гостю: только просмотр. */}
+                <Route index element={<HomePage />} />
+                <Route path="/game/:id" element={<GamePage />} />
+                <Route path="/games/:id" element={<ReplayPage />} />
+                <Route path="/watch" element={<WatchPage />} />
+                <Route path="/rating" element={<RatingPage />} />
+                <Route path="/users/:username" element={<ProfilePage />} />
+                <Route path="/tournaments" element={<TournamentsPage />} />
+                <Route path="/tournaments/:id" element={<TournamentPage />} />
+                <Route element={<RequireAuth />}>
+                  <Route path="/play" element={<PlayPage />} />
+                  <Route path="/tournaments/new" element={<TournamentFormPage />} />
+                  <Route path="/tournaments/:id/edit" element={<TournamentFormPage />} />
+                  <Route path="/maps" element={<MyMapsPage />} />
+                  <Route element={<RequireAdmin />}>
+                    <Route path="/admin" element={<AdminPage />} />
+                  </Route>
+                </Route>
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
+            </Routes>
+          </ChallengesProvider>
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { loginPath } from "../auth/guards.jsx";
 import { useSocket, useSocketEvent } from "../socket/SocketContext.jsx";
 import { IconClose, IconLogout, IconWifiOff, PieceIcon } from "./icons.jsx";
+import ChallengeLayer from "../challenges/ChallengeLayer.jsx";
 import "../styles/home.css";
 
 // auth — раздел только для вошедших: гостя пункт ведёт на вход с возвратом в этот раздел.
@@ -164,6 +165,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <RoundNotices />
+      <ChallengeLayer />
     </div>
   );
 }

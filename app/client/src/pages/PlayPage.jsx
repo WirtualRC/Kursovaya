@@ -4,100 +4,140 @@ import MapThumb from "../components/MapThumb.jsx";
 import { ErrorBox, Loader } from "../components/common.jsx";
 import { IconCheck, IconShuffle } from "../components/icons.jsx";
 import { useRequest } from "../hooks/useRequest.js";
-import { emitAck, useSocket, useSocketEvent } from "../socket/SocketContext.jsx";
+import { emitAck, useSocket } from "../socket/SocketContext.jsx";
 import { formatDuration, formatTimeControl } from "../game/format.js";
+import { useChallenges } from "../challenges/ChallengesContext.jsx";
+import PlayerSearch from "../challenges/PlayerSearch.jsx";
+import { choiceFromStatus, choicePayload, poolChoice, queueMapLabel, randomChoice, sameChoice } from "../challenges/challenges.js";
+import "../styles/play.css";
 
-const sameChoice = (a, b) => a && b && a.map_id === b.map_id && a.random_size === b.random_size;
+function Check() {
+  return (
+    <span className="map-card__check">
+      <IconCheck />
+    </span>
+  );
+}
 
-function MapCard({ selected, disabled, onClick, children }) {
+/** Главная карточка: случайная карта — основной режим, размер поля выбирается прямо в ней. */
+function RandomHero({ sizes, size, onSize, selected, disabled }) {
+  const info = sizes.find((s) => s.size === size);
+  return (
+    <section
+      className={"hero card" + (selected ? " hero--selected" : "") + (disabled ? " hero--disabled" : "")}
+      onClick={() => !disabled && onSize(size)}
+      aria-label="Случайная карта — основной режим"
+    >
+      {selected && <Check />}
+      <div className="hero__art" aria-hidden>
+        <IconShuffle />
+      </div>
+      <div className="hero__body">
+        <span className="hero__badge">Основной режим</span>
+        <h2 className="hero__title">Случайная карта</h2>
+        <p className="hero__text">Каждая партия — новое поле: схема создаётся в момент начала, заучить её заранее нельзя.</p>
+        <div className="hero__sizes" role="radiogroup" aria-label="Размер поля">
+          {sizes.map((s) => (
+            <button
+              key={s.size}
+              type="button"
+              role="radio"
+              aria-checked={s.size === size}
+              className={"size-chip" + (s.size === size ? " size-chip--on" : "")}
+              disabled={disabled}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSize(s.size);
+              }}
+            >
+              {s.size}×{s.size}
+            </button>
+          ))}
+        </div>
+        {info && (
+          <div className="hero__meta">
+            Поле {info.size}×{info.size} · контроль времени <b>{formatTimeControl(info.initial_time, info.increment)}</b>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Карточка карты пула. */
+function PoolCard({ map, selected, disabled, onClick }) {
   return (
     <button className={"map-card" + (selected ? " map-card--selected" : "")} onClick={onClick} disabled={disabled} aria-pressed={selected}>
-      {selected && (
-        <span className="map-card__check">
-          <IconCheck />
-        </span>
-      )}
-      {children}
+      {selected && <Check />}
+      <MapThumb layout={map.layout} />
+      <span className="map-card__name">{map.name}</span>
+      <span className="map-card__meta">
+        {map.size}×{map.size} · {formatTimeControl(map.initial_time, map.increment)}
+      </span>
     </button>
   );
 }
 
-/** Карточка «Случайная карта» с выбором размера поля. */
-function RandomCard({ sizes, size, onSize, selected, disabled, onSelect }) {
-  const info = sizes.find((s) => s.size === size);
-  return (
-    <div className={"map-card map-card--random" + (selected ? " map-card--selected" : "")}>
-      <button className="map-card__hit" onClick={onSelect} disabled={disabled} aria-pressed={selected} aria-label="Случайная карта" />
-      {selected && (
-        <span className="map-card__check">
-          <IconCheck />
-        </span>
-      )}
-      <div className="map-card__random">
-        <IconShuffle />
-      </div>
-      <span className="map-card__name">Случайная карта</span>
-      <label className="map-card__size">
-        Размер
-        <select
-          className="input input--sm"
-          value={size ?? ""}
-          disabled={disabled}
-          onChange={(e) => onSize(Number(e.target.value))}
-        >
-          {sizes.map((s) => (
-            <option key={s.size} value={s.size}>
-              {s.size}×{s.size}
-            </option>
-          ))}
-        </select>
-      </label>
-      {info && <span className="map-card__meta">{formatTimeControl(info.initial_time, info.increment)}</span>}
-    </div>
-  );
+/** Подпись выбранной карты в панели поиска. */
+function choiceLabel(choice, maps, sizes) {
+  if (!choice) return "Карта не выбрана";
+  if (choice.map_id != null) {
+    const m = maps.find((x) => x.id === choice.map_id);
+    return m ? `${m.name} · ${m.size}×${m.size} · ${formatTimeControl(m.initial_time, m.increment)}` : "Карта пула";
+  }
+  const s = sizes.find((x) => x.size === choice.random_size);
+  return `Случайная карта · ${choice.random_size}×${choice.random_size}` + (s ? ` · ${formatTimeControl(s.initial_time, s.increment)}` : "");
 }
 
 /** Поиск соперника: время ожидания и окно рейтинга из queue:status. */
-function Searching({ status, onCancel }) {
+function Searching({ status, label, onCancel }) {
   return (
-    <div className="search card">
+    <div className="search search--panel">
       <div className="search__spinner" aria-hidden />
       <div className="search__text">
         <b>Ищем соперника…</b>
+        <span className="muted">{label}</span>
         <span className="muted">
           Ожидание {formatDuration(status?.waiting ?? 0)}
           {status?.window != null && <> · рейтинг ±{status.window}</>}
         </span>
       </div>
-      <button className="btn btn--dark" onClick={onCancel}>
+      <button className="btn btn--dark btn--sm" onClick={onCancel}>
         Отменить поиск
       </button>
     </div>
   );
 }
 
-/** /play — выбор карты пула или случайной карты и поиск соперника. */
+/** /play — случайная карта (основной режим) или карта пула, поиск соперника и вызов конкретного игрока. */
 export default function PlayPage() {
   const { socket } = useSocket();
+  const { queue, openComposer } = useChallenges();
   const maps = useRequest(mapsApi.pool, []);
   const sizes = useRequest(mapsApi.sizes, []);
-  const [choice, setChoice] = useState(null); // {map_id} или {random_size}
+  const [choice, setChoice] = useState(null); // {map_id, random_size}
   const [randomSize, setRandomSize] = useState(null);
-  const [searching, setSearching] = useState(false);
-  const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const searching = Boolean(queue);
+  const poolMaps = maps.data ?? [];
+  const sizeList = sizes.data ?? [];
 
-  // Размер случайной карты по умолчанию — первый допустимый.
+  // По умолчанию — случайная карта первого допустимого размера: это основной режим.
   useEffect(() => {
-    if (randomSize == null && sizes.data?.length) setRandomSize(sizes.data[0].size);
-  }, [sizes.data, randomSize]);
+    if (randomSize == null && sizeList.length) {
+      setRandomSize(sizeList[0].size);
+      setChoice((c) => c ?? randomChoice(sizeList[0].size));
+    }
+  }, [sizeList, randomSize]);
 
-  useSocketEvent("queue:status", (data) => {
-    setSearching(Boolean(data.in_queue));
-    setStatus(data.in_queue ? data : null);
-    if (data.error) setError(data.error);
-  });
+  // Поиск уже идёт (например, начат в другой вкладке) — показываем ту карту, на которую он идёт.
+  const queueChoice = choiceFromStatus(queue);
+  useEffect(() => {
+    if (!queueChoice) return;
+    setChoice((c) => (sameChoice(c, queueChoice) ? c : queueChoice));
+    if (queueChoice.random_size != null) setRandomSize(queueChoice.random_size);
+  }, [queueChoice?.map_id, queueChoice?.random_size]);
 
   // Поиск идёт, пока открыт экран «Играть»: уходя с него, покидаем очередь.
   const searchingRef = useRef(false);
@@ -113,9 +153,7 @@ export default function PlayPage() {
     setError(null);
     setBusy(true);
     try {
-      await emitAck(socket, "queue:join", choice);
-      setSearching(true);
-      setStatus(null);
+      await emitAck(socket, "queue:join", choicePayload(choice));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -129,60 +167,67 @@ export default function PlayPage() {
     } catch (e) {
       setError(e.message);
     }
-    setSearching(false);
-    setStatus(null);
   };
 
-  const pickRandom = (size = randomSize) => setChoice({ random_size: size });
+  const pickRandom = (size) => {
+    setRandomSize(size);
+    setChoice(randomChoice(size));
+  };
 
   return (
     <div className="page">
       <div className="page__head">
         <div>
           <h1>Играть</h1>
-          <p className="muted">Выберите карту или случайную карту нужного размера — система подберёт соперника с близким рейтингом.</p>
+          <p className="muted">Выберите карту — система подберёт соперника с близким рейтингом. Или вызовите знакомого игрока.</p>
         </div>
       </div>
 
       <Loader loading={maps.loading || sizes.loading} error={maps.error || sizes.error}>
-        <div className="map-grid">
-          {maps.data?.map((m) => {
-            const c = { map_id: m.id };
-            return (
-              <MapCard key={m.id} selected={sameChoice(choice, c)} disabled={searching} onClick={() => setChoice(c)}>
-                <MapThumb layout={m.layout} />
-                <span className="map-card__name">{m.name}</span>
-                <span className="map-card__meta">
-                  {m.size}×{m.size} · {formatTimeControl(m.initial_time, m.increment)}
-                </span>
-              </MapCard>
-            );
-          })}
-          {sizes.data?.length > 0 && (
-            <RandomCard
-              sizes={sizes.data}
-              size={randomSize}
-              onSize={(s) => {
-                setRandomSize(s);
-                pickRandom(s);
-              }}
-              selected={choice?.random_size != null}
-              disabled={searching}
-              onSelect={() => pickRandom()}
-            />
+        <div className="play-layout">
+          {sizeList.length > 0 && (
+            <div className="play-layout__hero">
+              <RandomHero sizes={sizeList} size={randomSize} onSize={pickRandom} selected={choice?.random_size != null} disabled={searching} />
+            </div>
           )}
-        </div>
-        {maps.data?.length === 0 && <p className="muted">В пуле пока нет карт — можно сыграть на случайной.</p>}
 
-        <div className="play-bar">
-          {error && <ErrorBox>{error}</ErrorBox>}
-          {searching ? (
-            <Searching status={status} onCancel={cancel} />
-          ) : (
-            <button className="btn btn--primary btn--wide play-bar__go" disabled={!choice || busy || !socket} onClick={find}>
-              Найти соперника
-            </button>
-          )}
+          <aside className="play-layout__aside">
+            <section className="card play-panel">
+              <h2>Поиск соперника</h2>
+              {error && <ErrorBox>{error}</ErrorBox>}
+              {searching ? (
+                <Searching status={queue} label={queueMapLabel(queue, poolMaps)} onCancel={cancel} />
+              ) : (
+                <>
+                  <p className="play-panel__choice">{choiceLabel(choice, poolMaps, sizeList)}</p>
+                  <button className="btn btn--primary btn--wide" disabled={!choice || busy || !socket} onClick={find}>
+                    Найти соперника
+                  </button>
+                </>
+              )}
+            </section>
+
+            <section className="card play-panel">
+              <h2>Вызвать игрока</h2>
+              <p className="muted play-panel__text">Рейтинговая партия с конкретным соперником. Он должен быть в сети и ответить за минуту.</p>
+              <PlayerSearch onPick={(u) => openComposer(u, choice)} />
+            </section>
+          </aside>
+
+          <section className="play-layout__pool">
+            <h2>Карты пула</h2>
+            <p className="muted play-panel__text">Постоянные схемы — для тех, кто хочет сыграть на знакомом поле.</p>
+            {poolMaps.length > 0 ? (
+              <div className="map-grid">
+                {poolMaps.map((m) => {
+                  const c = poolChoice(m.id);
+                  return <PoolCard key={m.id} map={m} selected={sameChoice(choice, c)} disabled={searching} onClick={() => setChoice(c)} />;
+                })}
+              </div>
+            ) : (
+              <p className="muted">В пуле пока нет карт — играйте на случайной.</p>
+            )}
+          </section>
         </div>
       </Loader>
     </div>
