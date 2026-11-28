@@ -1,5 +1,6 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { gamesApi } from "../../api/index.js";
+import AnnulNote from "../../components/AnnulNote.jsx";
 import { Loader, PlayerTag } from "../../components/common.jsx";
 import { useReplay } from "../../hooks/useReplay.js";
 import { useRequest } from "../../hooks/useRequest.js";
@@ -13,14 +14,21 @@ import { ResultLine } from "./GameResult.jsx";
 function Replay({ game }) {
   const replay = useReplay(game.actions.length);
   const clocks = clocksAt(game.actions, replay.ply, game.initial_time);
+  const annulled = game.status === "annulled";
   return (
     <GameScreen
-      game={game}
+      // У аннулированной партии изменение рейтинга не показываем: оно отменено.
+      game={annulled ? { ...game, rating_changes: null } : game}
       replay={replay}
       clocks={clocks}
       title={resultTitle(game.result)}
       titleColor={game.result?.winner}
-      status={<ResultLine game={game} />}
+      status={
+        <>
+          {annulled && <AnnulNote reason={game.annul_reason} />}
+          <ResultLine game={game} />
+        </>
+      }
       extra={
         <div className="panel__dates">
           {game.started_at && <>Начало: {formatDateTime(game.started_at)}</>}
@@ -37,6 +45,7 @@ function NotPlayed({ game }) {
     <div className="page page--narrow center-card">
       <div className="card waiting">
         <h1>Партия не состоялась</h1>
+        {game.status === "annulled" && <AnnulNote reason={game.annul_reason} card />}
         <p>
           <PlayerTag color="blue" user={game.blue} /> — <PlayerTag color="red" user={game.red} />
         </p>
@@ -72,7 +81,7 @@ function GameOrStatus({ game }) {
   // Идущую партию смотрим вживую.
   if (isGameLive(game.status)) return <Navigate to={`/game/${game.id}`} replace />;
   if (!game.map)
-    return game.status === "not_played" ? (
+    return game.status === "not_played" || game.status === "annulled" ? (
       <NotPlayed game={game} />
     ) : (
       <div className="page">Статус партии: {GAME_STATUS[game.status] ?? game.status}</div>
