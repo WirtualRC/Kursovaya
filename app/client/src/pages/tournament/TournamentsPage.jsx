@@ -1,5 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { tournamentsApi } from "../../api/index.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { loginPath } from "../../auth/guards.jsx";
 import { Loader, Tabs } from "../../components/common.jsx";
 import { IconPlus } from "../../components/icons.jsx";
 import { useRequest } from "../../hooks/useRequest.js";
@@ -15,6 +17,7 @@ const FILTERS = [
 
 /** /tournaments — список турниров с фильтром по статусу (?status=…). */
 export default function TournamentsPage() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const status = FILTERS.some((f) => f.id === params.get("status")) ? params.get("status") : "registration";
   const { data, loading, error } = useRequest(() => tournamentsApi.list(status === "all" ? undefined : status), [status]);
@@ -26,9 +29,15 @@ export default function TournamentsPage() {
           <h1>Турниры</h1>
           <p className="muted">Круговая система: каждый участник играет с каждым один раз.</p>
         </div>
-        <Link className="btn btn--primary" to="/tournaments/new">
-          <IconPlus /> Создать турнир
-        </Link>
+        {user ? (
+          <Link className="btn btn--primary" to="/tournaments/new">
+            <IconPlus /> Создать турнир
+          </Link>
+        ) : (
+          <Link className="btn btn--dark" to={loginPath("/tournaments/new")}>
+            Войдите, чтобы создать турнир
+          </Link>
+        )}
       </div>
       <Tabs items={FILTERS} value={status} onChange={(id) => setParams({ status: id }, { replace: true })} />
       <Loader loading={loading} error={error}>
