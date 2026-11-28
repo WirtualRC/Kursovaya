@@ -20,6 +20,7 @@ npm test          # тесты чистых функций (vitest)
 |---|---|
 | `api/` | `http.js` — обёртка над fetch (JSON, cookie сессии, ошибка `{error}` → `ApiError` с `message` и `status`); `index.js` — функции всех REST-запросов |
 | `socket/` | `SocketContext.jsx` — одно соединение Socket.IO на вошедшего пользователя, `useSocketEvent` (подписка), `emitAck` (emit с ack → промис) |
+| `challenges/` | вызовы и общее состояние экрана «Играть»: `ChallengesContext.jsx` (входящие и исходящий вызов, последнее `queue:status`, `user:active_game`), `ChallengeLayer` (карточки вызовов в углу и диалог вызова), `PlayerSearch` (поиск игрока по имени), чистые функции `challenges.js` с тестами |
 | `auth/` | контекст текущего пользователя (`GET /api/auth/me`), защита маршрутов: `RequireAuth`, `RequireAdmin`, `GuestOnly` |
 | `game/` | чистые функции без React: клетки и стены (`cells.js`), позиция из `layout.pieces` + `actions` (`position.js`), серии (`series.js`), часы (`clocks.js`), форматирование (`format.js`), русские подписи (`labels.js`), изменение состояния партии по событиям (`liveGame.js`); тесты — `*.test.js` |
 | `hooks/` | `useLiveGame` (партия по Socket.IO), `useClocks` (плавные часы), `useReplay` (шаги по записи, клавиши ← → Home End), `useRequest` (загрузка и опрос REST), `useNow`, `useToast`, `useOffset` |

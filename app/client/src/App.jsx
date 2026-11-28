@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext.jsx";
 import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/guards.jsx";
 import { SocketProvider } from "./socket/SocketContext.jsx";
+import { ChallengesProvider } from "./challenges/ChallengesContext.jsx";
 import Layout from "./components/Layout.jsx";
 import { LoginPage, RegisterPage } from "./pages/AuthPages.jsx";
 import PlayPage from "./pages/PlayPage.jsx";
@@ -24,6 +25,7 @@ export default function App() {
     <BrowserRouter future={ROUTER_FUTURE}>
       <AuthProvider>
         <SocketProvider>
+          <ChallengesProvider>
           <Routes>
             <Route element={<Layout />}>
               <Route element={<GuestOnly />}>
@@ -49,6 +51,7 @@ export default function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
+          </ChallengesProvider>
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>
