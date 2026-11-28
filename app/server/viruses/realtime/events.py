@@ -67,9 +67,23 @@ def register_events(rt) -> None:
         for gid in games:
             rt.games.leave(request.sid, user_id, gid)
             rt.tournaments.leave(request.sid, gid)
+        if rt.hub.is_online(user_id):
+            return
+        if rt.offline_grace <= 0:
+            went_offline(user_id)
+        else:
+            socketio.start_background_task(went_offline_later, user_id)
+
+    def went_offline(user_id: int) -> None:
+        """У игрока не осталось соединений: убрать из очереди и отменить его вызовы."""
         if not rt.hub.is_online(user_id):
             rt.matchmaker.leave(user_id)
             rt.challenges.user_offline(user_id)
+
+    def went_offline_later(user_id: int) -> None:
+        # Перезагрузка страницы закрывает сокет на мгновение — ждём, не вернётся ли игрок.
+        socketio.sleep(rt.offline_grace)
+        went_offline(user_id)
 
     # ---------------------------------------------------------------- очередь
 

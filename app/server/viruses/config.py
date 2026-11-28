@@ -34,6 +34,9 @@ def load_config() -> dict:
         "MAP_CHOICE_TIMEOUT": _int("MAP_CHOICE_TIMEOUT", 30),
         # Сколько живёт вызов на партию, если на него не ответили.
         "CHALLENGE_TTL": _int("CHALLENGE_TTL", 60),
+        # Сколько ждать возвращения игрока, закрывшего последнюю вкладку, прежде чем убрать его
+        # из очереди подбора и отменить его вызовы (перезагрузка страницы не должна их сбрасывать).
+        "OFFLINE_GRACE": _int("OFFLINE_GRACE", 5),
         # Подбор соперника: окно рейтинга ±START, расширяется на STEP каждые INTERVAL секунд.
         "MATCH_WINDOW_START": _int("MATCH_WINDOW_START", 100),
         "MATCH_WINDOW_STEP": _int("MATCH_WINDOW_STEP", 50),

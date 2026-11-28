@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "../../api/admin.js";
+import MapEditor from "../../components/MapEditor.jsx";
 import MapThumb from "../../components/MapThumb.jsx";
 import { Modal } from "../../components/Modal.jsx";
 import { ErrorBox } from "../../components/common.jsx";
+import { emptyLayout } from "../../game/layoutEdit.js";
 
 /** Схема похожа на правильную — можно показать миниатюру; точную проверку делает сервер (условие 11). */
 const previewable = (layout) =>
@@ -39,11 +41,24 @@ function JsonFileSource({ onChange }) {
   );
 }
 
+/** Источник схемы: визуальный редактор (тот же, что у организаторов турниров). */
+function EditorSource({ layout, onChange }) {
+  const [initial] = useState(() => layout ?? emptyLayout(12));
+  // Пустое поле — уже допустимая схема: сообщаем её сразу, чтобы кнопка «Добавить» была доступна.
+  useEffect(() => {
+    if (!layout) onChange(initial);
+  }, [layout, initial, onChange]);
+  return <MapEditor value={layout ?? initial} onChange={(next) => onChange(next)} />;
+}
+
 /**
  * Способы получить схему поля. Чтобы добавить новый (например, визуальный редактор), допишите элемент:
  * Component получает {layout, onChange(layout | null, name?)}. При одном способе переключатель не показывается.
  */
-const SOURCES = [{ id: "file", label: "Из файла", Component: JsonFileSource }];
+const SOURCES = [
+  { id: "editor", label: "В редакторе", Component: EditorSource },
+  { id: "file", label: "Из файла", Component: JsonFileSource },
+];
 
 /** Окно добавления карты пула: название и схема поля из выбранного источника. */
 export default function AddMapDialog({ onClose, onAdded }) {
@@ -54,11 +69,11 @@ export default function AddMapDialog({ onClose, onAdded }) {
   const [busy, setBusy] = useState(false);
   const source = SOURCES.find((s) => s.id === sourceId);
 
-  const changeLayout = (next, suggestedName) => {
+  const changeLayout = useCallback((next, suggestedName) => {
     setLayout(next);
     setError(null);
     if (suggestedName) setName((n) => n || suggestedName);
-  };
+  }, []);
 
   const changeSource = (id) => {
     setSourceId(id);
@@ -103,7 +118,7 @@ export default function AddMapDialog({ onClose, onAdded }) {
           </div>
         )}
         <source.Component layout={layout} onChange={changeLayout} />
-        {previewable(layout) && (
+        {sourceId !== "editor" && previewable(layout) && (
           <div className="map-preview">
             <MapThumb layout={layout} />
           </div>
