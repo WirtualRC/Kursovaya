@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { tournamentsApi } from "../../api/index.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
+import { loginPath } from "../../auth/guards.jsx";
 import MapThumb from "../../components/MapThumb.jsx";
 import { Confirm } from "../../components/Modal.jsx";
 import { Badge, ErrorBox, Loader, UserLink } from "../../components/common.jsx";
@@ -104,13 +105,17 @@ function Standings({ rows, userId }) {
   );
 }
 
-/** Кнопки участника и организатора (права — из can_edit / can_cancel). */
-function Actions({ t, busy, onRegister, onUnregister, onCancel }) {
+/** Кнопки участника и организатора (права — из can_edit / can_cancel); гостю — приглашение войти. */
+function Actions({ t, guest, busy, onRegister, onUnregister, onCancel }) {
   const full = t.participants.length >= t.max_players;
   return (
     <div className="tournament__actions">
       {t.status === "registration" &&
-        (t.is_registered ? (
+        (guest ? (
+          <Link className="btn btn--primary" to={loginPath(`/tournaments/${t.id}`)}>
+            Войдите, чтобы зарегистрироваться
+          </Link>
+        ) : t.is_registered ? (
           <button className="btn btn--dark" onClick={onUnregister} disabled={busy}>
             Отменить регистрацию
           </button>
@@ -181,6 +186,7 @@ export default function TournamentPage() {
             </div>
             <Actions
               t={t}
+              guest={!user}
               busy={busy}
               onRegister={() => run(tournamentsApi.register)}
               onUnregister={() => run(tournamentsApi.unregister)}

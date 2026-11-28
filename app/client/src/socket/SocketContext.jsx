@@ -5,20 +5,21 @@ import { useAuth } from "../auth/AuthContext.jsx";
 const SocketContext = createContext({ socket: null, connected: false, lost: false });
 
 /**
- * Одно соединение Socket.IO на вошедшего пользователя. Сервер принимает соединение
- * только с cookie сессии, поэтому сокет создаётся после входа и закрывается при выходе.
- * Переподключение после обрыва делает сам socket.io-client.
+ * Одно соединение Socket.IO. Гость тоже подключается — для наблюдения за партиями.
+ * Сервер узнаёт пользователя по cookie сессии при подключении, поэтому при входе и выходе
+ * соединение открывается заново. Переподключение после обрыва делает сам socket.io-client.
  */
 export function SocketProvider({ children }) {
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
+  const { user, ready } = useAuth();
+  // Ключ соединения: пока не знаем, вошёл ли пользователь, — не подключаемся.
+  const identity = ready ? (user?.id ?? "guest") : null;
   const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
   // Соединение было и пропало — показываем предупреждение (а не при первой загрузке).
   const [lost, setLost] = useState(false);
 
   useEffect(() => {
-    if (userId === null) return undefined;
+    if (identity === null) return undefined;
     const s = io({ path: "/socket.io", withCredentials: true });
     const onConnect = () => {
       setConnected(true);
@@ -39,7 +40,7 @@ export function SocketProvider({ children }) {
       setConnected(false);
       setLost(false);
     };
-  }, [userId]);
+  }, [identity]);
 
   return <SocketContext.Provider value={{ socket, connected, lost }}>{children}</SocketContext.Provider>;
 }

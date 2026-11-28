@@ -20,7 +20,7 @@ export function Loader({ loading, error, notFound = "Не найдено", child
       <div className="page">
         <h1>{notFound}</h1>
         <p className="muted">
-          <Link to="/play">На главную</Link>
+          <Link to="/">На главную</Link>
         </p>
       </div>
     ) : (
