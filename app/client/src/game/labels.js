@@ -21,6 +21,7 @@ export const GAME_STATUS = {
   in_progress: "идёт",
   finished: "завершена",
   not_played: "не состоялась",
+  annulled: "аннулирована",
 };
 
 /** Партия ещё не закончена (её можно открыть вживую). */

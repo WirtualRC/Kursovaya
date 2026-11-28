@@ -1,102 +1,118 @@
-import { useEffect, useState } from "react";
-import { adminApi } from "../../api/index.js";
+import { adminApi } from "../../api/admin.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { Confirm } from "../../components/Modal.jsx";
-import { Badge, ErrorBox, Loader, UserLink } from "../../components/common.jsx";
+import DataTable, { SearchFilter, SelectFilter, TableFilters } from "../../components/DataTable.jsx";
+import { Badge, UserLink } from "../../components/common.jsx";
 import { useRequest } from "../../hooks/useRequest.js";
+import { useTableQuery } from "../../hooks/useTableQuery.js";
+import { DateTime } from "./DateTime.jsx";
+import { useConfirmedAction } from "./useConfirmedAction.jsx";
 
-const SEARCH_DELAY_MS = 300;
+const ROLE_OPTIONS = [
+  { value: "player", label: "игроки" },
+  { value: "admin", label: "администраторы" },
+];
+const BLOCKED_OPTIONS = [
+  { value: "false", label: "активные" },
+  { value: "true", label: "заблокированные" },
+];
 
-/** Пользователи: поиск по имени и адресу, блокировка и разблокировка. */
+/** Пользователи: поиск и фильтры, блокировка и смена роли с подтверждением. */
 export default function UsersTab() {
   const { user: me } = useAuth();
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
-  const [confirm, setConfirm] = useState(null); // пользователь, которого блокируем
-  const [error, setError] = useState(null);
+  const table = useTableQuery({ sort: "username", order: "asc", filters: ["q", "role", "blocked"] });
+  const { data, loading, error, reload } = useRequest(() => adminApi.users(table.params), [table.key]);
+  const { ask, dialog, status } = useConfirmedAction(reload);
 
-  // Запрос уходит, когда пользователь перестал печатать.
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(text.trim()), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
+  const askBlock = (u) =>
+    ask(
+      u.blocked
+        ? { title: "Разблокировать пользователя?", text: `${u.username} снова сможет входить в систему и играть.`,
+            action: "Разблокировать", run: () => adminApi.unblock(u.id), done: `${u.username} разблокирован` }
+        : { title: "Заблокировать пользователя?", text: `${u.username} не сможет входить в систему, пока его не разблокируют.`,
+            action: "Заблокировать", danger: true, run: () => adminApi.block(u.id), done: `${u.username} заблокирован` },
+    );
 
-  const { data, loading, error: loadError, reload } = useRequest(() => adminApi.users(q), [q]);
-
-  const run = async (action, id) => {
-    setError(null);
-    try {
-      await action(id);
-      await reload();
-    } catch (e) {
-      setError(e.message);
-    }
+  const askRole = (u) => {
+    const toAdmin = u.role !== "admin";
+    ask({
+      title: toAdmin ? "Сделать администратором?" : "Сделать игроком?",
+      text: toAdmin
+        ? `${u.username} получит доступ к администрированию: блокировка пользователей, аннулирование партий, карты и турниры.`
+        : `${u.username} потеряет доступ к администрированию.`,
+      action: toAdmin ? "Сделать администратором" : "Сделать игроком",
+      danger: toAdmin,
+      run: () => adminApi.setRole(u.id, toAdmin ? "admin" : "player"),
+      done: `${u.username}: роль изменена`,
+    });
   };
+
+  const columns = [
+    {
+      id: "username", title: "Имя", sort: "username",
+      render: (u) => (
+        <>
+          <UserLink user={u} />
+          {u.id === me?.id && <Badge kind="you">вы</Badge>}
+        </>
+      ),
+    },
+    { id: "email", title: "Адрес", sort: "email", className: "muted", render: (u) => u.email },
+    {
+      // Смена роли — рядом с самой ролью: так в строке остаётся одна кнопка действия и таблица не шире экрана.
+      id: "role", title: "Роль", sort: "role",
+      render: (u) => (
+        <span className="adm-role">
+          {u.role === "admin" ? <Badge kind="admin">администратор</Badge> : "игрок"}
+          {u.id !== me?.id && (
+            <button
+              type="button"
+              className="adm-link-btn"
+              onClick={() => askRole(u)}
+              title={u.role === "admin" ? "Сделать игроком" : "Сделать администратором"}
+            >
+              {u.role === "admin" ? "сделать игроком" : "сделать админом"}
+            </button>
+          )}
+        </span>
+      ),
+    },
+    { id: "rating", title: "Рейтинг", sort: "rating", firstOrder: "desc", align: "num", render: (u) => u.rating },
+    { id: "games", title: "Партий", sort: "games", firstOrder: "desc", align: "num", render: (u) => u.games },
+    { id: "last", title: "Последняя партия", sort: "last_game_at", firstOrder: "desc", render: (u) => <DateTime iso={u.last_game_at} /> },
+    { id: "tournaments", title: "Турниров создано", align: "num", render: (u) => u.tournaments },
+    {
+      id: "blocked", title: "Статус", sort: "blocked",
+      render: (u) => (u.blocked ? <Badge kind="cancelled">заблокирован</Badge> : <Badge kind="ok">активен</Badge>),
+    },
+    {
+      id: "actions", title: "", className: "actions-cell",
+      render: (u) =>
+        u.id !== me?.id && (
+          <button className={"btn btn--dark btn--sm" + (u.blocked ? "" : " btn--danger-text")} onClick={() => askBlock(u)}>
+            {u.blocked ? "Разблокировать" : "Заблокировать"}
+          </button>
+        ),
+    },
+  ];
 
   return (
     <div>
-      <div className="toolbar">
-        <input className="input" type="search" placeholder="Поиск по имени или адресу" value={text} onChange={(e) => setText(e.target.value)} />
-      </div>
-      {error && <ErrorBox>{error}</ErrorBox>}
-      <Loader loading={loading && !data} error={loadError}>
-        {data?.length === 0 ? (
-          <div className="empty card">Никого не найдено.</div>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Имя</th>
-                <th>Адрес</th>
-                <th>Роль</th>
-                <th className="num">Рейтинг</th>
-                <th className="num">Партий</th>
-                <th>Статус</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {data?.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <UserLink user={u} />
-                  </td>
-                  <td className="muted">{u.email}</td>
-                  <td>{u.role === "admin" ? "администратор" : "игрок"}</td>
-                  <td className="num">{u.rating}</td>
-                  <td className="num">{u.games}</td>
-                  <td>{u.blocked ? <Badge kind="cancelled">заблокирован</Badge> : <Badge kind="ok">активен</Badge>}</td>
-                  <td className="actions-cell">
-                    {u.id !== me?.id &&
-                      (u.blocked ? (
-                        <button className="btn btn--dark btn--sm" onClick={() => run(adminApi.unblock, u.id)}>
-                          Разблокировать
-                        </button>
-                      ) : (
-                        <button className="btn btn--dark btn--sm" onClick={() => setConfirm(u)}>
-                          Заблокировать
-                        </button>
-                      ))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Loader>
-      {confirm && (
-        <Confirm
-          title="Заблокировать пользователя?"
-          text={`${confirm.username} не сможет входить в систему, пока его не разблокируют.`}
-          action="Заблокировать"
-          danger
-          onCancel={() => setConfirm(null)}
-          onOk={() => {
-            run(adminApi.block, confirm.id);
-            setConfirm(null);
-          }}
-        />
-      )}
+      <TableFilters table={table}>
+        <SearchFilter table={table} placeholder="Имя или адрес" />
+        <SelectFilter table={table} name="role" label="Роль" options={ROLE_OPTIONS} />
+        <SelectFilter table={table} name="blocked" label="Статус" options={BLOCKED_OPTIONS} />
+      </TableFilters>
+      {status}
+      <DataTable
+        table={table}
+        columns={columns}
+        data={data}
+        loading={loading}
+        error={error}
+        rowClass={(u) => (u.blocked ? "adm-row--muted" : undefined)}
+        empty="Никого не найдено."
+      />
+      {dialog}
     </div>
   );
 }

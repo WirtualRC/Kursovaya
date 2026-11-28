@@ -1,0 +1,139 @@
+/* Администрирование и общая постраничная таблица (DataTable). Тема «Классика»: переменные из theme.css. */
+
+/* ---------- постраничная таблица */
+.dt { transition: opacity .15s; }
+.dt--loading { opacity: .6; }
+.dt__scroll { overflow-x: auto; border-radius: 8px; box-shadow: 0 2px 10px #0003; }
+.dt__table { min-width: 100%; }
+.dt__table th { vertical-align: bottom; }
+.dt__sort {
+  display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer;
+  font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit;
+}
+.dt__sort:hover, .dt__sort--on { color: var(--text); }
+.dt__sort:focus-visible { outline: 2px solid #81b64c80; outline-offset: 2px; border-radius: 2px; }
+.dt__arrow { font-size: 10px; opacity: .35; }
+.dt__sort:hover .dt__arrow { opacity: .7; }
+.dt__sort--on .dt__arrow { opacity: 1; color: var(--primary); }
+.num .dt__sort { flex-direction: row-reverse; }
+
+.dt__footer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 12px 0 4px; font-size: 14px; }
+.dt__size { display: inline-flex; align-items: center; gap: 6px; }
+.dt__pages { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.dt__page {
+  min-width: 32px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.dt__page:hover { background: #ffffff10; color: var(--text); }
+.dt__page--on, .dt__page--on:hover { background: var(--primary); color: #fff; cursor: default; }
+.dt__gap { color: var(--muted); padding: 0 4px; }
+.dt__pages .btn { margin: 0 4px; }
+
+/* ---------- фильтры */
+.dt-filters { display: flex; align-items: flex-end; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.dt-filters__search { min-width: 180px; flex: 0 1 220px; width: auto; padding: 7px 10px; }
+.dt-filters__field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.dt-filters__field .input { padding: 6px 8px; }
+.dt-filters__range { display: flex; align-items: center; gap: 6px; }
+.dt-filters__check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; padding: 7px 0; }
+.dt-filters__check input { accent-color: var(--primary); width: 16px; height: 16px; }
+.dt-filters__reset { padding: 7px 10px; }
+
+.segmented { display: inline-flex; background: var(--panel-2); border-radius: 8px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.segmented__item { border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 14px; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.segmented__item:hover { color: var(--text); }
+.segmented__item--on, .segmented__item--on:hover { background: #ffffff18; color: var(--text); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 14px;
+  background: #2f6fdb33; color: #cfe0fb; font-size: 13px; font-weight: 600;
+}
+.chip__close { border: 0; background: none; color: inherit; cursor: pointer; display: grid; padding: 2px; border-radius: 50%; font-size: 14px; }
+.chip__close:hover { background: #ffffff1a; }
+
+/* ---------- страница администрирования */
+.page--admin { max-width: 1360px; }
+.adm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.adm-role { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.adm-role .badge { margin-left: 0; }
+.adm-link-btn { border: 0; background: none; padding: 0; color: #a7c9f7; font-size: 12px; cursor: pointer; }
+.adm-link-btn:hover { text-decoration: underline; }
+.adm-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
+.adm-toast { margin: 0 0 10px; animation: fade .15s; }
+.adm-row--muted td:not(.actions-cell) { opacity: .55; }
+.adm-row--annulled td { background: #e028280d; }
+.adm-row--annulled td:first-child { box-shadow: inset 3px 0 0 #e0282899; }
+
+.page--admin .dt__table th, .page--admin .dt__table td { padding-left: 8px; padding-right: 8px; }
+.dt__table .btn--sm { padding: 5px 9px; }
+.dt__table .adm-icon-btn { padding: 5px 7px; }
+.adm-datetime { display: flex; flex-direction: column; white-space: nowrap; line-height: 1.25; }
+.adm-datetime small { font-size: 12px; }
+.adm-outcome { font-weight: 600; }
+.adm-sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.adm-outcome--draw { color: var(--muted); }
+.adm-annulled .badge { margin-left: 0; }
+.adm-annulled__reason { font-size: 12px; color: #ff9d94; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+
+.adm-warning { background: #5c2a1e; color: #ffd8cc; border-radius: 6px; padding: 10px 12px; font-size: 14px; line-height: 1.45; }
+.adm-annul__who { margin: 0; font-weight: 600; color: var(--text); }
+.adm-counter { align-self: flex-end; font-size: 12px; }
+
+/* ---------- обзор */
+.adm-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.adm-group { padding: 14px 16px 16px; }
+.adm-group h2 { font-size: 15px; margin-bottom: 10px; }
+.adm-group__items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.adm-stat { padding: 10px; color: var(--text); min-width: 0; }
+.adm-stat .stat__label { font-size: 12px; }
+.adm-stat .stat__value { font-size: 22px; }
+.adm-stat--link { transition: background .12s; }
+.adm-stat--link:hover { background: #ffffff10; text-decoration: none; }
+
+.adm-charts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 14px; align-items: start; }
+.adm-chart-card { padding: 14px 16px 12px; }
+.adm-chart-card h2 { font-size: 15px; margin-bottom: 2px; }
+.adm-chart-note { font-size: 13px; margin-bottom: 4px; }
+.adm-chart { width: 100%; height: auto; display: block; }
+.adm-chart__grid { stroke: #ffffff12; stroke-width: 1; }
+.adm-chart__axis { stroke: #ffffff30; stroke-width: 1; }
+.adm-chart__label { fill: var(--muted); font-size: 11px; }
+.adm-chart__label--y { text-anchor: end; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.adm-chart__label--x { text-anchor: middle; }
+.adm-chart__hit { fill: transparent; }
+.adm-chart__bar { fill: var(--primary); transition: fill .1s; }
+.adm-chart__day { outline: none; cursor: default; }
+.adm-chart__day--on .adm-chart__hit { fill: #ffffff08; }
+.adm-chart__day--on .adm-chart__bar { fill: #a5d873; }
+.adm-chart__tip rect { fill: var(--panel-2); stroke: var(--line); }
+.adm-chart__tip text { fill: var(--text); font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+
+.adm-reasons { list-style: none; margin: 12px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-reasons__row { display: grid; grid-template-columns: minmax(120px, 13em) 1fr auto; align-items: center; gap: 10px; font-size: 14px; }
+.adm-reasons__track { height: 10px; background: #ffffff0a; border-radius: 5px; overflow: hidden; }
+.adm-reasons__bar { display: block; height: 100%; min-width: 4px; background: var(--primary); border-radius: 0 5px 5px 0; }
+.adm-reasons__value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 64px; text-align: right; }
+
+/* ---------- аннулированная партия вне администрирования */
+.annul-note { background: #5c2a1e; color: #ffd8cc; padding: 10px 18px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.annul-note b { color: #fff; }
+.annul-note__sub { font-size: 12px; opacity: .8; margin-top: 2px; }
+.annul-note--card { border-radius: 6px; border: 0; margin: 12px 0; text-align: left; }
+
+@media (max-width: 1100px) {
+  .adm-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .adm-charts { grid-template-columns: 1fr; }
+  .dt__pages { margin-left: 0; }
+  .dt-filters__search { flex-basis: 100%; }
+}
+
+@media (max-width: 560px) {
+  .adm-groups { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt, .adm-toast { transition: none; animation: none; }
+}
