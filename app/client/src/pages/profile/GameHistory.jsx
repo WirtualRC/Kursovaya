@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { usersApi } from "../../api/index.js";
-import { Delta, ErrorBox, Pager, UserLink } from "../../components/common.jsx";
+import { Badge, Delta, ErrorBox, Pager, UserLink } from "../../components/common.jsx";
 import { PieceIcon } from "../../components/icons.jsx";
 import { useRequest } from "../../hooks/useRequest.js";
 import { useOffset } from "../../hooks/useOffset.js";
@@ -56,7 +56,13 @@ export default function GameHistory({ username }) {
               </td>
               <td>{mapLabel(g.map)}</td>
               <td className="num">
-                <Delta before={g.rating_before} after={g.rating_after} />
+                {g.annulled ? (
+                  <span title={g.annul_reason ? `Аннулирована: ${g.annul_reason}` : "Аннулирована администратором"}>
+                    <Badge kind="cancelled">аннулирована</Badge>
+                  </span>
+                ) : (
+                  <Delta before={g.rating_before} after={g.rating_after} />
+                )}
               </td>
               <td className="muted nowrap">
                 <Link to={`/games/${g.id}`}>{formatDateTime(g.finished_at)}</Link>
