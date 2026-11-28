@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { ErrorBox } from "../components/common.jsx";
 import { PieceIcon } from "../components/icons.jsx";
@@ -46,6 +46,8 @@ function useSubmit(action) {
 
 export function LoginPage() {
   const { login } = useAuth();
+  // ?next=… сохраняется при переходе между входом и регистрацией.
+  const { search } = useLocation();
   const [form, setForm] = useState({ login: "", password: "" });
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const { submit, error, busy } = useSubmit(() => login(form.login.trim(), form.password));
@@ -55,7 +57,7 @@ export function LoginPage() {
       title="Вход"
       footer={
         <>
-          Нет учётной записи? <Link to="/register">Зарегистрироваться</Link>
+          Нет учётной записи? <Link to={"/register" + search}>Зарегистрироваться</Link>
         </>
       }
     >
@@ -79,6 +81,7 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const { register } = useAuth();
+  const { search } = useLocation();
   const [form, setForm] = useState({ username: "", email: "", password: "", confirm: "" });
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const { submit, error, busy } = useSubmit(async () => {
@@ -95,7 +98,7 @@ export function RegisterPage() {
       title="Регистрация"
       footer={
         <>
-          Уже есть учётная запись? <Link to="/login">Войти</Link>
+          Уже есть учётная запись? <Link to={"/login" + search}>Войти</Link>
         </>
       }
     >
