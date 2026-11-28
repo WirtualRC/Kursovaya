@@ -1,10 +1,11 @@
 import MapThumb from "../../components/MapThumb.jsx";
-import { UserLink } from "../../components/common.jsx";
+import { Badge, UserLink } from "../../components/common.jsx";
 import { IconCheck, IconShuffle, PieceIcon } from "../../components/icons.jsx";
 import { useNow } from "../../hooks/useNow.js";
 import { opponent } from "../../game/cells.js";
 import { formatDuration, formatTimeControl, secondsUntil } from "../../game/format.js";
 import { mapTitle } from "../../game/labels.js";
+import "../../styles/maps.css";
 
 function ChoiceCard({ selected, onClick, children }) {
   return (
@@ -89,6 +90,7 @@ export default function MapChoice({ game, choice, onPick, toast }) {
             <span className="map-card__meta">
               {m.size}×{m.size} · {formatTimeControl(m.initial_time, m.increment)}
             </span>
+            {m.kind === "custom" && <Badge kind="custom">карта организатора</Badge>}
           </ChoiceCard>
         ))}
         {choice.random_map_size && (

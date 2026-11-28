@@ -1,0 +1,47 @@
+/* Редактор карт, окно создания карты, страница «Мои карты» и пометка собственных карт. */
+
+/* ---------- окно редактора: шире обычного модального окна */
+.modal:has(.map-editor-dialog) { width: min(940px, 100%); }
+.map-editor-dialog { gap: 12px; }
+.map-editor-dialog__name { max-width: 420px; }
+.map-editor-dialog__hint { margin: -4px 0 0; font-size: 13px; }
+.map-editor-dialog__confirm {
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+  background: #5c2a1e; color: #ffd8cc; border-radius: 6px; padding: 8px 10px; font-weight: 600; font-size: 14px;
+}
+.map-editor-dialog__confirm span { margin-right: auto; }
+
+/* ---------- редактор */
+.map-editor { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 18px; align-items: start; }
+.map-editor__board { width: 100%; max-width: 600px; aspect-ratio: 1; }
+.map-editor__panel { display: flex; flex-direction: column; gap: 14px; }
+.map-editor__panel .error-box { margin: 0; }
+.map-editor__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.map-editor__range { width: 100%; accent-color: var(--primary); margin: 2px 0 0; }
+.map-editor__range-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -4px; }
+.map-editor__info { margin: 0; font-size: 13px; }
+.map-editor__help { margin: 0; font-size: 12px; line-height: 1.45; }
+.map-editor__warn { background: #4d3d14; color: #f6e6a0; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.4; }
+
+/* Поле: класс .board даёт цвета клеток, стен и фигур как в партии; переливания клеток здесь нет. */
+.map-editor__field .map-editor__hit { fill: transparent; cursor: crosshair; touch-action: manipulation; }
+.map-editor__field .map-editor__pieces { pointer-events: none; }
+.map-editor__hover { stroke-width: 0.22; stroke-linecap: round; pointer-events: none; }
+.map-editor__hover--add { stroke: var(--primary); opacity: 0.85; }
+.map-editor__hover--remove { stroke: var(--danger); opacity: 0.9; stroke-dasharray: 0.18 0.12; }
+
+@media (max-width: 760px) {
+  .map-editor { grid-template-columns: 1fr; }
+}
+
+/* ---------- собственные карты */
+.map-card .badge--custom { align-self: flex-start; margin-left: 0; }
+/* Двойной класс: порядок подключения CSS-файлов не важен, .badge из theme.css не перебивает цвет. */
+.badge.badge--custom { background: #f6e65026; color: #f6e650; }
+.map-card__actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.maps-head__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.map-group + .map-group { margin-top: 14px; }
+.map-group__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.map-group__title { font-size: 14px; font-weight: 700; color: var(--text); }
+.map-group__links { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.map-group .hint-text { font-size: 13px; margin: 0 0 8px; }

@@ -9,6 +9,7 @@ import { PieceIcon } from "../../components/icons.jsx";
 import { useRequest } from "../../hooks/useRequest.js";
 import { formatDateTime, formatPoints, formatTimeControl } from "../../game/format.js";
 import { GAME_STATUS, TOURNAMENT_STATUS, isGameLive, mapLabel, mapTitle, resultScore } from "../../game/labels.js";
+import "../../styles/maps.css";
 
 const POLL_MS = 10000;
 
@@ -200,6 +201,7 @@ export default function TournamentPage() {
                   <span className="map-card__meta">
                     {m.size}×{m.size} · {formatTimeControl(m.initial_time, m.increment)}
                   </span>
+                  {m.kind === "custom" && <Badge kind="custom">карта организатора</Badge>}
                 </div>
               ))}
               {t.random_map_size && (
