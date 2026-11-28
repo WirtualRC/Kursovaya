@@ -8,6 +8,7 @@ import { formatDate, formatPoints } from "../../game/format.js";
 import { TOURNAMENT_STATUS } from "../../game/labels.js";
 import AccountForm from "./AccountForm.jsx";
 import GameHistory from "./GameHistory.jsx";
+import ChallengeButton from "../../challenges/ChallengeButton.jsx";
 
 function Tournaments({ items }) {
   if (!items.length) return <p className="muted">Не участвовал в турнирах.</p>;
@@ -65,6 +66,7 @@ export default function ProfilePage() {
                 {own && p.email && <> · {p.email}</>}
               </div>
             </div>
+            <ChallengeButton player={p} />
           </div>
 
           <div className="profile-grid">

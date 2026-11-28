@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useSocket, useSocketEvent } from "../socket/SocketContext.jsx";
 import { IconClose, IconLogout, IconWifiOff, PieceIcon } from "./icons.jsx";
+import ChallengeLayer from "../challenges/ChallengeLayer.jsx";
 
 const MENU = [
   { to: "/play", label: "Играть" },
@@ -144,6 +145,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <RoundNotices />
+      <ChallengeLayer />
     </div>
   );
 }
