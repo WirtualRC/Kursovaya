@@ -13,6 +13,7 @@ import ProfilePage from "./pages/profile/ProfilePage.jsx";
 import TournamentsPage from "./pages/tournament/TournamentsPage.jsx";
 import TournamentPage from "./pages/tournament/TournamentPage.jsx";
 import TournamentFormPage from "./pages/tournament/TournamentFormPage.jsx";
+import MyMapsPage from "./pages/maps/MyMapsPage.jsx";
 import AdminPage from "./pages/admin/AdminPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 
@@ -42,6 +43,7 @@ export default function App() {
                 <Route path="/tournaments/new" element={<TournamentFormPage />} />
                 <Route path="/tournaments/:id" element={<TournamentPage />} />
                 <Route path="/tournaments/:id/edit" element={<TournamentFormPage />} />
+                <Route path="/maps" element={<MyMapsPage />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="/admin" element={<AdminPage />} />
                 </Route>
