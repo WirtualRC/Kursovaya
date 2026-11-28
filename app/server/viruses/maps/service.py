@@ -1,4 +1,4 @@
-"""Карты: пул карт, случайные карты, добавление карт администратором."""
+"""Карты: пул карт, случайные карты, собственные карты организаторов, добавление карт администратором."""
 
 from __future__ import annotations
 
@@ -14,7 +14,9 @@ from ..game.mapgen import generate_layout
 from ..game.mapschema import LayoutError, validate_layout
 from ..game.rules import SIZES, TIME_CONTROL
 
-MAP_COLUMNS = "id, name, size, kind, layout, active"
+MAP_COLUMNS = "id, name, size, kind, layout, active, author_id"
+# Доля убираемых стен у случайной карты по умолчанию (алгоритм 3.2.3).
+DEFAULT_REMOVAL = 0.5
 
 
 def map_json(row: dict) -> dict:
@@ -27,6 +29,7 @@ def map_json(row: dict) -> dict:
         "layout": row["layout"],
         "initial_time": initial,
         "increment": increment,
+        "author_id": row.get("author_id"),
     }
 
 
@@ -57,8 +60,22 @@ def create_random_map(tx: Database | Transaction, size: int, rng: random.Random 
     )
 
 
-def add_pool_map(db: Database, name: str, layout) -> dict:
-    """Добавить карту в пул. Схема поля проверяется по условию целостности 11."""
+def generate(size, removal=None) -> dict:
+    """Случайная схема поля для редактора карт (в базе не сохраняется)."""
+    try:
+        size = int(size)
+        removal = DEFAULT_REMOVAL if removal in (None, "") else float(removal)
+    except (TypeError, ValueError) as exc:
+        raise AppError("Неверные параметры генерации") from exc
+    if size not in TIME_CONTROL:
+        raise AppError("Недопустимый размер поля")
+    if not 0 <= removal <= 1:
+        raise AppError("Доля убираемых стен — от 0 до 1")
+    return generate_layout(size, removal)
+
+
+def _checked(name: str, layout) -> tuple[str, dict]:
+    """Проверка названия и схемы поля (условие целостности 11)."""
     name = (name or "").strip()
     if not name or len(name) > 64:
         raise AppError("Название карты: от 1 до 64 символов")
@@ -71,14 +88,37 @@ def add_pool_map(db: Database, name: str, layout) -> dict:
         checked = validate_layout(layout)
     except LayoutError as exc:
         raise AppError(f"Схема поля не прошла проверку: {exc}") from exc
+    return name, checked.to_dict()
+
+
+def _insert(db: Database, name: str, layout: dict, kind: str, author_id: int | None) -> dict:
     try:
         row = db.fetch_one(
-            f"INSERT INTO maps (size, name, layout, kind) VALUES (%s, %s, %s, 'pool') RETURNING {MAP_COLUMNS}",
-            (checked.size, name, Jsonb(checked.to_dict())),
+            f"INSERT INTO maps (size, name, layout, kind, author_id) VALUES (%s, %s, %s, %s, %s)"
+            f" RETURNING {MAP_COLUMNS}",
+            (layout["size"], name, Jsonb(layout), kind, author_id),
         )
     except psycopg.errors.UniqueViolation as exc:
         raise Conflict("Карта с таким названием уже есть") from exc
     return map_json(row)
+
+
+def add_pool_map(db: Database, name: str, layout) -> dict:
+    """Добавить карту в пул (администратор)."""
+    name, layout = _checked(name, layout)
+    return _insert(db, name, layout, "pool", None)
+
+
+def add_custom_map(db: Database, author_id: int, name: str, layout) -> dict:
+    """Собственная карта пользователя: её можно включить в набор своих турниров."""
+    name, layout = _checked(name, layout)
+    return _insert(db, name, layout, "custom", author_id)
+
+
+def custom_maps(db: Database, author_id: int) -> list[dict]:
+    rows = db.fetch_all(f"SELECT {MAP_COLUMNS} FROM maps WHERE kind = 'custom' AND author_id = %s"
+                        " ORDER BY size, name", (author_id,))
+    return [map_json(r) for r in rows]
 
 
 def set_active(db: Database, map_id: int, active: bool) -> None:

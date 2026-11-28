@@ -2,7 +2,7 @@
 
 from flask import Blueprint, jsonify, request
 
-from ..auth.guards import login_required, require_user
+from ..auth.guards import current_user, login_required, require_user
 from ..extensions import get_db
 from . import service
 
@@ -10,7 +10,6 @@ bp = Blueprint("tournaments", __name__, url_prefix="/api/tournaments")
 
 
 @bp.get("")
-@login_required
 def index():
     return jsonify(service.list_tournaments(get_db(), request.args.get("status")))
 
@@ -23,9 +22,8 @@ def create():
 
 
 @bp.get("/<int:tournament_id>")
-@login_required
 def show(tournament_id: int):
-    return jsonify(service.details(get_db(), tournament_id, require_user()))
+    return jsonify(service.details(get_db(), tournament_id, current_user()))
 
 
 @bp.patch("/<int:tournament_id>")

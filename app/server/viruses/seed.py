@@ -4,7 +4,8 @@
 - пул карт: новые карты, сгенерированные алгоритмом Прима с фиксированными зёрнами;
 - история партий: партии разыгрываются случайными допустимыми действиями по правилам
   игрового ядра и записываются через те же хранимые функции, что и в работе системы;
-- турниры: завершённый (все туры сыграны), открытый для регистрации и отменённый.
+- турниры: завершённый (все туры сыграны), открытый для регистрации (с собственной картой
+  организатора) и отменённый; одна партия аннулирована администратором.
 """
 
 from __future__ import annotations
@@ -71,6 +72,10 @@ def run_seed(db: Database, rng: random.Random | None = None) -> Iterator[str]:
     yield "Турниры: завершённый, регистрация, отменённый"
 
     _spread_dates(db)
+    # Пример аннулирования: рейтинги пересчитываются хранимой функцией.
+    game = db.scalar("SELECT min(id) FROM games WHERE status = 'finished' AND round_id IS NULL")
+    db.execute("SELECT annul_game(%s, 'Игроки договорились о результате')", (game,))
+    yield f"Аннулирована партия {game}"
     yield "Готово."
 
 
@@ -156,8 +161,12 @@ def _open_tournaments(db: Database, users: dict, maps: dict, players: list[int])
         "INSERT INTO tournaments (organizer_id, name, description, starts_at, min_players, max_players, random_map_size)"
         " VALUES (%s, 'Зимний турнир', 'Открытая регистрация. Карты от 10×10 до 14×14.', %s, 4, 10, NULL)"
         " RETURNING id", (users["petri_dish"], soon))
+    # Собственная карта организатора — в наборе вместе с картами пула.
+    own = db.scalar(
+        "INSERT INTO maps (size, name, layout, kind, author_id) VALUES (12, 'Петля Петри', %s, 'custom', %s)"
+        " RETURNING id", (Jsonb(generate_layout(12, 0.7, random.Random(777))), users["petri_dish"]))
     db.execute("SELECT set_tournament_maps(%s, %s)",
-               (tid, [maps["Тесная клетка"], maps["Перекрёсток"], maps["Микроскоп"]]))
+               (tid, [maps["Тесная клетка"], maps["Перекрёсток"], maps["Микроскоп"], own]))
     for uid in players[1:4]:
         db.execute("SELECT register_participant(%s, %s)", (tid, uid))
 

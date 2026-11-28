@@ -21,10 +21,17 @@ LANGUAGE sql IMMUTABLE AS $$
 $$;
 
 -- Коэффициент K: 40 для игрока, сыгравшего менее 30 рейтинговых партий, иначе 20.
+CREATE FUNCTION elo_k(p_games bigint) RETURNS integer
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE WHEN p_games < 30 THEN 40 ELSE 20 END
+$$;
+
+-- K для игрока по числу его рейтинговых партий (аннулированные не считаются).
 CREATE FUNCTION k_factor(p_user integer) RETURNS integer
 LANGUAGE sql STABLE AS $$
-    SELECT CASE WHEN count(*) < 30 THEN 40 ELSE 20 END
-    FROM rating_changes WHERE user_id = p_user
+    SELECT elo_k(count(*))
+    FROM rating_changes AS rc JOIN games AS g ON g.id = rc.game_id
+    WHERE rc.user_id = p_user AND g.status = 'finished'
 $$;
 
 -- Турнирные очки игрока за партию: победа 1, ничья 0,5, поражение 0.
@@ -50,7 +57,8 @@ DECLARE
     v_id   integer;
 BEGIN
     SELECT * INTO v_map FROM maps WHERE id = p_map;
-    IF NOT FOUND OR (v_map.kind = 'pool' AND NOT v_map.active) THEN
+    -- Обычная партия — на активной карте пула или на только что сгенерированной случайной.
+    IF NOT FOUND OR v_map.kind = 'custom' OR (v_map.kind = 'pool' AND NOT v_map.active) THEN
         RAISE EXCEPTION 'Карта недоступна';
     END IF;
     v_time := time_control(v_map.size);
@@ -343,14 +351,19 @@ BEGIN
     END IF;
 END $$;
 
--- Замена набора карт турнира (только до начала, только активные карты пула).
+-- Замена набора карт турнира (только до начала): активные карты пула и собственные карты организатора.
 CREATE FUNCTION set_tournament_maps(p_tournament integer, p_maps integer[]) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path FROM CURRENT AS $$
+DECLARE
+    v_organizer integer;
 BEGIN
+    SELECT organizer_id INTO v_organizer FROM tournaments WHERE id = p_tournament;
     IF EXISTS (SELECT 1 FROM unnest(p_maps) AS m (id)
                WHERE NOT EXISTS (SELECT 1 FROM maps
-                                 WHERE maps.id = m.id AND kind = 'pool' AND active)) THEN
-        RAISE EXCEPTION 'В набор турнира входят только активные карты пула';
+                                 WHERE maps.id = m.id
+                                   AND ((kind = 'pool' AND active)
+                                        OR (kind = 'custom' AND author_id = v_organizer)))) THEN
+        RAISE EXCEPTION 'В набор турнира входят только активные карты пула и собственные карты организатора';
     END IF;
 
     DELETE FROM tournament_maps
@@ -358,4 +371,113 @@ BEGIN
     INSERT INTO tournament_maps (tournament_id, map_id)
     SELECT DISTINCT p_tournament, m FROM unnest(p_maps) AS m
     ON CONFLICT DO NOTHING;
+END $$;
+
+-- ---------------------------------------------------------------- Аннулирование партий
+
+-- Полный пересчёт рейтинга Эло по всем рейтинговым партиям в хронологическом порядке,
+-- как будто аннулированных партий не было. Записи об изменении рейтинга сохраняются:
+-- у аннулированной партии «рейтинг после» равен «рейтингу до».
+CREATE FUNCTION recalculate_ratings() RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_game     record;
+    v_blue     record;
+    v_red      record;
+    v_score    numeric;
+    v_blue_new integer;
+    v_red_new  integer;
+BEGIN
+    -- Все пользователи блокируются в порядке id — как в finish_game, без взаимных блокировок.
+    PERFORM 1 FROM users ORDER BY id FOR UPDATE;
+
+    DROP TABLE IF EXISTS elo_state;
+    CREATE TEMP TABLE elo_state (user_id integer PRIMARY KEY, rating integer, games integer) ON COMMIT DROP;
+    INSERT INTO elo_state SELECT id, 1500, 0 FROM users;
+
+    FOR v_game IN
+        SELECT g.id, g.blue_id, g.red_id, g.result, g.end_reason, g.status
+        FROM games AS g
+        WHERE EXISTS (SELECT 1 FROM rating_changes AS rc WHERE rc.game_id = g.id)
+        ORDER BY g.finished_at, g.id
+    LOOP
+        SELECT * INTO v_blue FROM elo_state WHERE user_id = v_game.blue_id;
+        SELECT * INTO v_red  FROM elo_state WHERE user_id = v_game.red_id;
+
+        IF v_game.status = 'annulled' THEN
+            v_blue_new := v_blue.rating;
+            v_red_new  := v_red.rating;
+        ELSE
+            v_score    := player_points(v_game.result, v_game.end_reason, true);
+            v_blue_new := greatest(1, v_blue.rating + round(elo_k(v_blue.games)
+                                     * (v_score - expected_score(v_blue.rating, v_red.rating))));
+            v_red_new  := greatest(1, v_red.rating + round(elo_k(v_red.games)
+                                     * ((1 - v_score) - expected_score(v_red.rating, v_blue.rating))));
+            UPDATE elo_state SET games = games + 1 WHERE user_id IN (v_game.blue_id, v_game.red_id);
+        END IF;
+
+        UPDATE rating_changes SET rating_before = v_blue.rating, rating_after = v_blue_new
+        WHERE game_id = v_game.id AND user_id = v_game.blue_id;
+        UPDATE rating_changes SET rating_before = v_red.rating, rating_after = v_red_new
+        WHERE game_id = v_game.id AND user_id = v_game.red_id;
+        UPDATE elo_state SET rating = v_blue_new WHERE user_id = v_game.blue_id;
+        UPDATE elo_state SET rating = v_red_new  WHERE user_id = v_game.red_id;
+    END LOOP;
+
+    UPDATE users AS u SET rating = e.rating
+    FROM elo_state AS e
+    WHERE e.user_id = u.id AND u.rating <> e.rating;
+END $$;
+
+-- Пересчёт очков участников по партиям турнира, а у завершённого турнира — и мест.
+CREATE FUNCTION recalculate_tournament(p_tournament integer) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE participations AS p
+    SET points = coalesce((
+        SELECT sum(player_points(g.result, g.end_reason, g.blue_id = p.user_id))
+        FROM games AS g JOIN rounds AS r ON r.id = g.round_id
+        WHERE r.tournament_id = p.tournament_id
+          AND p.user_id IN (g.blue_id, g.red_id)
+          AND g.status IN ('finished', 'not_played')), 0)
+    WHERE p.tournament_id = p_tournament;
+
+    IF (SELECT status FROM tournaments WHERE id = p_tournament) = 'finished' THEN
+        UPDATE participations AS p SET place = s.place
+        FROM tournament_standings(p_tournament) AS s
+        WHERE p.tournament_id = p_tournament AND p.user_id = s.user_id;
+    END IF;
+END $$;
+
+-- Аннулирование завершённой или несостоявшейся партии администратором:
+-- рейтинги пересчитываются полностью, у турнирной партии — очки и места турнира.
+CREATE FUNCTION annul_game(p_game integer, p_reason varchar) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_game       games%ROWTYPE;
+    v_tournament integer;
+BEGIN
+    IF coalesce(btrim(p_reason), '') = '' THEN
+        RAISE EXCEPTION 'Укажите причину аннулирования';
+    END IF;
+
+    SELECT * INTO v_game FROM games WHERE id = p_game FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Партия % не найдена', p_game;
+    END IF;
+    IF v_game.status NOT IN ('finished', 'not_played') THEN
+        RAISE EXCEPTION 'Аннулировать можно только завершённую или несостоявшуюся партию';
+    END IF;
+
+    UPDATE games SET status = 'annulled', annul_reason = btrim(p_reason) WHERE id = p_game;
+
+    IF EXISTS (SELECT 1 FROM rating_changes WHERE game_id = p_game) THEN
+        PERFORM recalculate_ratings();
+    END IF;
+
+    IF v_game.round_id IS NOT NULL THEN
+        SELECT tournament_id INTO v_tournament FROM rounds WHERE id = v_game.round_id;
+        PERFORM 1 FROM tournaments WHERE id = v_tournament FOR UPDATE;
+        PERFORM recalculate_tournament(v_tournament);
+    END IF;
 END $$;

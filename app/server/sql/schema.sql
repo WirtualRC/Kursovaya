@@ -40,22 +40,30 @@ CREATE TABLE maps (
     size   smallint    NOT NULL,
     name   varchar(64),
     layout jsonb       NOT NULL,
-    kind   varchar(16) NOT NULL,
-    active boolean     NOT NULL DEFAULT true,
+    kind      varchar(16) NOT NULL,
+    active    boolean     NOT NULL DEFAULT true,
+    author_id integer     REFERENCES users ON DELETE RESTRICT,
 
     CONSTRAINT maps_size_domain CHECK (size BETWEEN 10 AND 20 OR size = 25),
-    CONSTRAINT maps_kind_domain CHECK (kind IN ('pool', 'random')),
-    -- У карты пула название задано, у случайной — нет.
-    CONSTRAINT maps_name_by_kind CHECK ((kind = 'pool') = (name IS NOT NULL)),
-    CONSTRAINT maps_name_key UNIQUE (name)
+    CONSTRAINT maps_kind_domain CHECK (kind IN ('pool', 'random', 'custom')),
+    -- У карты пула и собственной карты название задано, у случайной — нет.
+    CONSTRAINT maps_name_by_kind CHECK ((kind IN ('pool', 'custom')) = (name IS NOT NULL)),
+    -- Автор есть только у собственной карты (её создал организатор турнира).
+    CONSTRAINT maps_author_by_kind CHECK ((kind = 'custom') = (author_id IS NOT NULL))
 );
+
+-- Названия уникальны среди карт пула и среди собственных карт одного автора.
+CREATE UNIQUE INDEX maps_pool_name_key   ON maps (lower(name)) WHERE kind = 'pool';
+CREATE UNIQUE INDEX maps_custom_name_key ON maps (author_id, lower(name)) WHERE kind = 'custom';
+CREATE INDEX maps_author_idx ON maps (author_id) WHERE author_id IS NOT NULL;
 
 COMMENT ON TABLE  maps        IS 'КАРТЫ';
 COMMENT ON COLUMN maps.size   IS 'размер (сторона поля)';
-COMMENT ON COLUMN maps.name   IS 'название (только у карт пула)';
+COMMENT ON COLUMN maps.name   IS 'название (у карт пула и собственных карт)';
 COMMENT ON COLUMN maps.layout IS 'схема_поля: стены и начальные фигуры';
-COMMENT ON COLUMN maps.kind   IS 'тип: pool — карта основного пула, random — случайная';
+COMMENT ON COLUMN maps.kind   IS 'тип: pool — карта основного пула, random — случайная, custom — собственная карта организатора';
 COMMENT ON COLUMN maps.active IS 'активна (отключённая карта не предлагается для выбора)';
+COMMENT ON COLUMN maps.author_id IS 'автор_id (только у собственной карты)';
 
 -- ---------------------------------------------------------------- ТУРНИРЫ
 
@@ -158,9 +166,10 @@ CREATE TABLE games (
     result       varchar(8),
     end_reason   varchar(16),
     record       text         NOT NULL DEFAULT '',
+    annul_reason varchar(200),
 
     CONSTRAINT games_status_domain CHECK (
-        status IN ('scheduled', 'map_choice', 'in_progress', 'finished', 'not_played')),
+        status IN ('scheduled', 'map_choice', 'in_progress', 'finished', 'not_played', 'annulled')),
     CONSTRAINT games_result_domain CHECK (result IN ('blue', 'red', 'draw')),
     CONSTRAINT games_reason_domain CHECK (
         end_reason IN ('position', 'timeout', 'resign', 'agreement', 'technical', 'no_show')),
@@ -172,22 +181,28 @@ CREATE TABLE games (
 
     -- 2) Карта и контроль времени заданы, только когда партия идёт или завершена
     --    (до выбора карты их нет); время начала — с того же момента.
+    --    Аннулированная партия сохраняет то, что было до аннулирования.
     CONSTRAINT games_map_by_status CHECK (
         CASE WHEN status IN ('in_progress', 'finished')
              THEN map_id IS NOT NULL AND initial_time IS NOT NULL
                   AND increment IS NOT NULL AND started_at IS NOT NULL
+             WHEN status = 'annulled' THEN true
              ELSE map_id IS NULL AND initial_time IS NULL
                   AND increment IS NULL AND started_at IS NULL
         END),
 
     -- 3) Результат, причина и время окончания заданы тогда и только тогда,
-    --    когда партия завершена или не состоялась; «неявка» — только у несостоявшейся.
+    --    когда партия завершена, не состоялась или аннулирована; «неявка» — только у несостоявшейся.
     CONSTRAINT games_result_by_status CHECK (
-        CASE WHEN status IN ('finished', 'not_played')
+        CASE WHEN status IN ('finished', 'not_played', 'annulled')
              THEN result IS NOT NULL AND end_reason IS NOT NULL AND finished_at IS NOT NULL
              ELSE result IS NULL AND end_reason IS NULL AND finished_at IS NULL
         END),
-    CONSTRAINT games_no_show_only_not_played CHECK ((end_reason = 'no_show') = (status = 'not_played')),
+    CONSTRAINT games_no_show_only_not_played CHECK (
+        (status <> 'not_played' OR end_reason = 'no_show')
+        AND (end_reason <> 'no_show' OR status IN ('not_played', 'annulled'))),
+    -- Причина аннулирования задана только у аннулированной партии.
+    CONSTRAINT games_annul_reason_by_status CHECK ((status = 'annulled') = (annul_reason IS NOT NULL)),
     CONSTRAINT games_finish_after_start CHECK (finished_at >= started_at)
 );
 
@@ -205,7 +220,8 @@ COMMENT ON COLUMN games.blue_id      IS 'синий_id';
 COMMENT ON COLUMN games.red_id       IS 'красный_id';
 COMMENT ON COLUMN games.map_id       IS 'карта_id';
 COMMENT ON COLUMN games.round_id     IS 'тур_id (NULL — обычная партия)';
-COMMENT ON COLUMN games.status       IS 'статус: scheduled, map_choice, in_progress, finished, not_played';
+COMMENT ON COLUMN games.status       IS 'статус: scheduled, map_choice, in_progress, finished, not_played, annulled';
+COMMENT ON COLUMN games.annul_reason IS 'причина аннулирования (задаёт администратор)';
 COMMENT ON COLUMN games.initial_time IS 'начальное_время, с';
 COMMENT ON COLUMN games.increment    IS 'прибавка за действие, с';
 COMMENT ON COLUMN games.started_at   IS 'время_начала';

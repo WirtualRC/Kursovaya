@@ -19,14 +19,15 @@ log = logging.getLogger(__name__)
 
 
 def register_events(rt) -> None:
-    """rt — объект Realtime (hub, games, matchmaker, tournaments)."""
+    """rt — объект Realtime (hub, games, matchmaker, tournaments, challenges)."""
 
-    def event(name: str):
+    def event(name: str, guest: bool = False):
+        """guest=True — событие доступно и гостю (user_id = None): наблюдение за партией."""
         def decorator(fn):
             @wraps(fn)
             def handler(data=None):
                 user_id = rt.hub.user_of(request.sid)
-                if user_id is None:
+                if user_id is None and not guest:
                     return {"error": "Войдите в систему"}
                 try:
                     return {"ok": True, **(fn(user_id, data if isinstance(data, dict) else {}) or {})}
@@ -51,10 +52,11 @@ def register_events(rt) -> None:
 
     @socketio.on("connect")
     def connect(_auth=None):
+        # Гость тоже подключается — но только чтобы наблюдать за идущими партиями.
         user = current_user()
-        if user is None:
-            return False  # соединение только для вошедших пользователей
-        rt.hub.add(request.sid, user["id"])
+        rt.hub.add(request.sid, user["id"] if user else None)
+        if user is not None:
+            rt.matchmaker.resend_status(user["id"])
         return None
 
     @socketio.on("disconnect")
@@ -67,6 +69,7 @@ def register_events(rt) -> None:
             rt.tournaments.leave(request.sid, gid)
         if not rt.hub.is_online(user_id):
             rt.matchmaker.leave(user_id)
+            rt.challenges.user_offline(user_id)
 
     # ---------------------------------------------------------------- очередь
 
@@ -80,7 +83,7 @@ def register_events(rt) -> None:
 
     # ---------------------------------------------------------------- партия
 
-    @event("game:join")
+    @event("game:join", guest=True)
     def game_join(user_id: int, data: dict):
         gid = game_id(data)
         live = rt.games.get(gid)
@@ -93,11 +96,12 @@ def register_events(rt) -> None:
         else:
             socketio.emit("game:state", game_json(row), to=request.sid)
 
-    @event("game:leave")
-    def game_leave(user_id: int, data: dict):
+    @event("game:leave", guest=True)
+    def game_leave(user_id: int | None, data: dict):
         gid = game_id(data)
         rt.hub.close_game(request.sid, gid)
-        rt.games.leave(request.sid, user_id, gid)
+        if user_id is not None:
+            rt.games.leave(request.sid, user_id, gid)
         rt.tournaments.leave(request.sid, gid)
 
     @event("game:act")
@@ -127,3 +131,27 @@ def register_events(rt) -> None:
         if map_id is not None and not isinstance(map_id, int):
             raise NotFound("Карта не найдена")
         rt.tournaments.pick(user_id, game_id(data), map_id)
+
+    # ---------------------------------------------------------------- вызовы
+
+    @event("challenge:send")
+    def challenge_send(user_id: int, data: dict):
+        challenge = rt.challenges.send(user_id, data.get("username"), map_id=data.get("map_id"),
+                                       random_size=data.get("random_size"))
+        return {"challenge": challenge.json()}
+
+    @event("challenge:cancel")
+    def challenge_cancel(user_id: int, data: dict):
+        rt.challenges.cancel(user_id, data.get("id"))
+
+    @event("challenge:decline")
+    def challenge_decline(user_id: int, data: dict):
+        rt.challenges.decline(user_id, data.get("id"))
+
+    @event("challenge:accept")
+    def challenge_accept(user_id: int, data: dict):
+        return {"game_id": rt.challenges.accept(user_id, data.get("id"))}
+
+    @event("challenge:list")
+    def challenge_list(user_id: int, _data: dict):
+        return rt.challenges.pending(user_id)

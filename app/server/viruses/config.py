@@ -32,6 +32,8 @@ def load_config() -> dict:
         "RECONNECT_TIMEOUT": _int("RECONNECT_TIMEOUT", 60),
         "NO_SHOW_TIMEOUT": _int("NO_SHOW_TIMEOUT", 300),
         "MAP_CHOICE_TIMEOUT": _int("MAP_CHOICE_TIMEOUT", 30),
+        # Сколько живёт вызов на партию, если на него не ответили.
+        "CHALLENGE_TTL": _int("CHALLENGE_TTL", 60),
         # Подбор соперника: окно рейтинга ±START, расширяется на STEP каждые INTERVAL секунд.
         "MATCH_WINDOW_START": _int("MATCH_WINDOW_START", 100),
         "MATCH_WINDOW_STEP": _int("MATCH_WINDOW_STEP", 50),

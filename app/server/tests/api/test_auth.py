@@ -41,17 +41,21 @@ def test_login_by_name_or_email_and_logout(app, make_user):
     assert client.get("/api/auth/me").json["user"] is None
 
 
-def test_game_functions_require_login(app):
+def test_guest_can_read_but_not_act(app):
     client = app.test_client()
-    for path in ("/api/rating", "/api/maps", "/api/tournaments", "/api/games/live"):
-        assert client.get(path).status_code == 401
+    for path in ("/api/rating", "/api/maps", "/api/tournaments", "/api/games/live", "/api/home"):
+        assert client.get(path).status_code == 200, path
+    for path in ("/api/maps/mine", "/api/users/search?q=a"):
+        assert client.get(path).status_code == 401, path
+    assert client.post("/api/tournaments", json={}).status_code == 401
+    assert client.post("/api/maps/generate", json={"size": 10}).status_code == 401
 
 
 def test_blocked_user_cannot_login_and_session_ends(app, make_user, login, db):
     user = make_user("bad_guy")
     client = login("bad_guy")
     db.execute("UPDATE users SET blocked = true WHERE id = %s", (user["id"],))
-    assert client.get("/api/rating").status_code == 401
+    assert client.get("/api/maps/mine").status_code == 401
     res = app.test_client().post("/api/auth/login", json={"login": "bad_guy", "password": PASSWORD})
     assert res.status_code == 403
 
@@ -77,8 +81,11 @@ def test_update_account(make_user, login):
     assert client.post("/api/auth/login", json={"login": "alice", "password": "another1"}).status_code == 200
 
 
-def test_socket_rejects_anonymous(app, rt):
+def test_guest_socket_can_only_watch(app, rt):
     from viruses.extensions import socketio
 
     client = socketio.test_client(app, flask_test_client=app.test_client())
-    assert not client.is_connected()
+    assert client.is_connected()
+    assert client.emit("queue:join", {"random_size": 10}, callback=True) == {"error": "Войдите в систему"}
+    assert client.emit("challenge:list", {}, callback=True) == {"error": "Войдите в систему"}
+    client.disconnect()

@@ -55,7 +55,7 @@ def rt(app, db):
 @pytest.fixture
 def clock(rt):
     fake = FakeClock()
-    rt.games.now = rt.matchmaker.now = rt.tournaments.now = fake
+    rt.games.now = rt.matchmaker.now = rt.tournaments.now = rt.challenges.now = fake
     return fake
 
 
