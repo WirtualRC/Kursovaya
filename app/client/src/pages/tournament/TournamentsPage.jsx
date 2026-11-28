@@ -4,6 +4,7 @@ import { Loader, Tabs } from "../../components/common.jsx";
 import { IconPlus } from "../../components/icons.jsx";
 import { useRequest } from "../../hooks/useRequest.js";
 import TournamentTable from "./TournamentTable.jsx";
+import "../../styles/maps.css";
 
 const FILTERS = [
   { id: "registration", label: "Регистрация" },
@@ -26,9 +27,14 @@ export default function TournamentsPage() {
           <h1>Турниры</h1>
           <p className="muted">Круговая система: каждый участник играет с каждым один раз.</p>
         </div>
-        <Link className="btn btn--primary" to="/tournaments/new">
-          <IconPlus /> Создать турнир
-        </Link>
+        <div className="maps-head__actions">
+          <Link className="btn btn--dark" to="/maps">
+            Мои карты
+          </Link>
+          <Link className="btn btn--primary" to="/tournaments/new">
+            <IconPlus /> Создать турнир
+          </Link>
+        </div>
       </div>
       <Tabs items={FILTERS} value={status} onChange={(id) => setParams({ status: id }, { replace: true })} />
       <Loader loading={loading} error={error}>
