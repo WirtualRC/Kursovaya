@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { loginPath } from "../auth/guards.jsx";
 import { useSocket, useSocketEvent } from "../socket/SocketContext.jsx";
 import { IconClose, IconLogout, IconWifiOff, PieceIcon } from "./icons.jsx";
+import "../styles/home.css";
 
+// auth — раздел только для вошедших: гостя пункт ведёт на вход с возвратом в этот раздел.
 const MENU = [
-  { to: "/play", label: "Играть" },
+  { to: "/play", label: "Играть", auth: true },
   { to: "/tournaments", label: "Турниры" },
   { to: "/rating", label: "Рейтинг" },
   { to: "/watch", label: "Смотреть" },
@@ -20,29 +23,49 @@ function Logo() {
   );
 }
 
+/** Вход и регистрация в меню гостя: после входа — обратно на текущую страницу. */
+function GuestLinks() {
+  const { pathname, search } = useLocation();
+  const onAuthPage = pathname === "/login" || pathname === "/register";
+  // На самих страницах входа и регистрации сохраняем уже заданный ?next.
+  const to = (page) => (onAuthPage ? page + search : loginPath(pathname + search, page));
+  return (
+    <>
+      <NavLink to={to("/login")}>Войти</NavLink>
+      <Link className="btn btn--primary btn--sm" to={to("/register")}>
+        Регистрация
+      </Link>
+    </>
+  );
+}
+
 function TopBar() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, ready, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
   const onLogout = async () => {
     await logout();
-    navigate("/login");
+    navigate("/");
   };
 
   return (
     <header className="topbar">
       <Logo />
-      {user && (
-        <nav className="topnav">
-          {MENU.map((m) => (
+      <nav className="topnav">
+        {MENU.map((m) =>
+          !user && m.auth ? (
+            <Link key={m.to} to={loginPath(m.to)}>
+              {m.label}
+            </Link>
+          ) : (
             <NavLink key={m.to} to={m.to}>
               {m.label}
             </NavLink>
-          ))}
-          {isAdmin && <NavLink to="/admin">Администрирование</NavLink>}
-        </nav>
-      )}
+          ),
+        )}
+        {isAdmin && <NavLink to="/admin">Администрирование</NavLink>}
+      </nav>
       <div className="me">
-        {user ? (
+        {!ready ? null : user ? (
           <>
             <NavLink to={`/users/${encodeURIComponent(user.username)}`} className="me__name">
               <span className="avatar avatar--sm">{user.username[0].toUpperCase()}</span>
@@ -53,10 +76,7 @@ function TopBar() {
             </button>
           </>
         ) : (
-          <>
-            <NavLink to="/login">Вход</NavLink>
-            <NavLink to="/register">Регистрация</NavLink>
-          </>
+          <GuestLinks />
         )}
       </div>
     </header>
@@ -72,7 +92,7 @@ function Banners() {
   const inGame = gameId != null && pathname === `/game/${gameId}`;
   return (
     <>
-      {user && lost && (
+      {lost && (
         <div className="banner banner--warn" role="status">
           <IconWifiOff /> Нет соединения с сервером. Переподключение…
         </div>

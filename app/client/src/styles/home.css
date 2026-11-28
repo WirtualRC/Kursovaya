@@ -1,0 +1,136 @@
+/* Главная страница (показ партий, счётчики, разделы) и кнопка «Регистрация» в меню гостя.
+   Цвета — переменные темы «Классика» из theme.css. */
+
+/* ---------- меню гостя: кнопка-ссылка в правой части меню (перебиваем серый цвет ссылок .me > a) */
+.me > a.btn { color: #fff; padding: 7px 14px; }
+.me > a.btn:hover { background: #95c95e; }
+
+/* ---------- страница */
+.home { max-width: 1240px; margin: 0 auto; padding: 28px 20px 20px; }
+
+/* ---------- первый экран */
+.hero {
+  /* Поле — по высоте окна: меню, две плашки игроков по 44px и отступы. */
+  --showcase: min(calc(100vh - var(--topbar) - 2 * 44px - 90px), 600px);
+  position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 56px; align-items: center;
+}
+/* Мягкое свечение цветов игроков за полем. */
+.hero::before {
+  content: ""; position: absolute; inset: -40px auto -40px -60px; width: calc(var(--showcase) + 160px); z-index: -1;
+  background:
+    radial-gradient(closest-side at 30% 30%, #2f6fdb26, transparent),
+    radial-gradient(closest-side at 70% 75%, #d8433a1f, transparent);
+  pointer-events: none;
+}
+.hero__board { width: max(var(--showcase), 300px); }
+
+.hero__text { max-width: 520px; }
+.hero__title { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.04; letter-spacing: -0.5px; margin: 0 0 18px; }
+.hero__accent { color: var(--primary); }
+.hero__lead { font-size: 17px; line-height: 1.55; color: #ffffffb8; margin: 0 0 26px; }
+
+/* Четыре счётчика — в ряд, если колонка текста широкая, иначе два ряда по два. */
+.hero__counters { display: grid; grid-template-columns: repeat(2, max-content); gap: 14px 40px; margin: 0 0 30px; }
+@media (min-width: 1180px) { .hero__counters { grid-template-columns: repeat(4, max-content); gap: 14px 30px; } }
+.hero__counter { display: flex; flex-direction: column-reverse; }
+.hero__counter dt { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hero__counter dd { margin: 0; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 #81b64c99; animation: live-pulse 2s ease-out infinite; }
+@keyframes live-pulse { 70%, 100% { box-shadow: 0 0 0 7px #81b64c00; } }
+
+.hero__actions { display: flex; gap: 14px; flex-wrap: wrap; }
+.hero__cta { font-size: 19px; padding: 16px 30px; min-width: 210px; border-radius: 8px; }
+.hero__cta.btn--primary { box-shadow: 0 5px 0 var(--primary-shadow); }
+.hero__cta svg { font-size: 20px; }
+.hero__cta .piece-icon { color: #fff; }
+.hero__note { margin: 16px 0 0; font-size: 14px; }
+
+/* ---------- поле с показом партий */
+.showcase { display: flex; flex-direction: column; gap: 6px; transition: opacity .6s ease; }
+.showcase--fade { opacity: 0; }
+.showcase__player { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 0; border-radius: 6px; transition: background .2s; }
+.showcase__player--active { background: #ffffff0d; }
+.showcase__avatar { width: 34px; height: 34px; }
+.showcase__name { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.showcase__name .muted { font-weight: 400; }
+.showcase__score {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 64px; justify-content: flex-end;
+  font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; padding: 4px 10px; border-radius: 4px; background: #ffffff10;
+}
+.showcase__player--active .showcase__score { background: #fff; color: #222; }
+
+.showcase__board { position: relative; aspect-ratio: 1; }
+/* Партия идёт быстро — фигуры рисуются быстрее, чем на экране настоящей партии. */
+.showcase .board { --anim-stroke: .1s; --anim-lift: .03s; --anim-paint: .25s; box-shadow: 0 18px 50px #0007; }
+
+.showcase__result {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-radius: 10px;
+  background: #1f1e1bf2; box-shadow: 0 14px 40px #0009; border-top: 4px solid var(--primary);
+  animation: showcase-pop .35s ease both; white-space: nowrap;
+}
+.showcase__result--blue { border-top-color: var(--blue); }
+.showcase__result--red { border-top-color: var(--red); }
+.showcase__result-title { font-size: 22px; font-weight: 800; }
+.showcase__result-sub { font-size: 14px; color: var(--muted); }
+@keyframes showcase-pop { from { opacity: 0; transform: translate(-50%, -42%) scale(.96); } }
+
+/* ---------- возможности */
+.home-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+.feature { display: flex; gap: 14px; padding: 18px; align-items: flex-start; }
+.feature__icon { flex: none; width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; background: #81b64c26; color: var(--primary); }
+.feature__title { margin: 0 0 4px; font-size: 16px; }
+.feature__text { margin: 0; font-size: 14px; line-height: 1.45; }
+
+/* ---------- идущие партии, турниры, лучшие игроки */
+.home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+.home-block { padding: 16px 18px; display: flex; flex-direction: column; }
+.home-block__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.home-block__head h2 { margin: 0; font-size: 17px; }
+.home-block__head a { font-size: 13px; }
+.home-block__empty { margin: 8px 0; font-size: 14px; }
+
+.home-list { list-style: none; margin: 0; padding: 0; }
+.home-list__row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.home-list__row:first-child { border-top: 0; }
+.home-list__row--click { cursor: pointer; border-radius: 6px; }
+.home-list__row--click:hover { background: #ffffff08; }
+
+.home-live { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.home-live__player { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-live__meta { font-size: 12px; }
+
+.home-tour { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-tour__name { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-tour .muted { font-size: 12px; }
+
+.home-top__place { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: #ffffff12; color: var(--muted); }
+.home-top__place--medal { background: #f6e65033; color: #f6e650; }
+.home-top .user-link { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-top__rating { font-variant-numeric: tabular-nums; }
+
+/* ---------- подвал */
+.home-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 36px; padding: 16px 0 4px; border-top: 1px solid var(--line); font-size: 13px; }
+.home-footer nav { display: flex; gap: 18px; }
+.home-footer a { color: var(--muted); }
+.home-footer a:hover { color: var(--text); }
+
+/* ---------- узкие экраны */
+@media (max-width: 1000px) {
+  .hero { grid-template-columns: 1fr; gap: 28px; justify-items: center; }
+  .hero__text { order: -1; text-align: center; max-width: 640px; }
+  .hero__counters { justify-content: center; grid-template-columns: repeat(4, max-content); }
+  .hero__actions { justify-content: center; }
+  .hero__board { width: min(100%, 560px); }
+  .home-features, .home-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .hero__counters { grid-template-columns: repeat(2, max-content); }
+  .hero__cta { min-width: 0; flex: 1; font-size: 16px; padding: 14px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+  .showcase, .showcase__player { transition: none; }
+  .showcase__result { animation: none; }
+}
