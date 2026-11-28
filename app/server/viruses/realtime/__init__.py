@@ -1,4 +1,4 @@
-"""Модули реального времени: игровой модуль, подбор соперника, планировщик турниров.
+"""Модули реального времени: игровой модуль, подбор соперника, вызовы, планировщик турниров.
 
 `init_realtime` создаёт объекты и регистрирует события Socket.IO;
 `start_background_tasks` восстанавливает идущие партии и запускает APScheduler
@@ -16,6 +16,7 @@ from flask import Flask
 
 from ..db import Database
 from ..extensions import socketio
+from .challenges import Challenges
 from .events import register_events
 from .hub import Hub
 from .manager import GameManager
@@ -30,6 +31,7 @@ class Realtime:
     games: GameManager
     matchmaker: Matchmaker
     tournaments: TournamentDirector
+    challenges: Challenges
     scheduler: BackgroundScheduler | None = None
 
 
@@ -38,13 +40,15 @@ def init_realtime(app: Flask, now: Callable[[], float] = time.time) -> Realtime:
     db = app.extensions["db"]
     hub = Hub(socketio)
     games = GameManager(db, hub, cfg["RECONNECT_TIMEOUT"], now=now)
+    matchmaker = Matchmaker(db, hub, games, cfg["MATCH_WINDOW_START"], cfg["MATCH_WINDOW_STEP"],
+                            cfg["MATCH_WINDOW_INTERVAL"], now=now)
     rt = Realtime(
         db=db,
         hub=hub,
         games=games,
-        matchmaker=Matchmaker(db, hub, games, cfg["MATCH_WINDOW_START"], cfg["MATCH_WINDOW_STEP"],
-                              cfg["MATCH_WINDOW_INTERVAL"], now=now),
+        matchmaker=matchmaker,
         tournaments=TournamentDirector(db, hub, games, cfg["NO_SHOW_TIMEOUT"], cfg["MAP_CHOICE_TIMEOUT"], now=now),
+        challenges=Challenges(db, hub, games, matchmaker, cfg["CHALLENGE_TTL"], now=now),
     )
     app.extensions["realtime"] = rt
     register_events(rt)
@@ -59,6 +63,7 @@ def start_background_tasks(app: Flask) -> None:
     scheduler = BackgroundScheduler(job_defaults={"coalesce": True, "max_instances": 1})
     scheduler.add_job(rt.games.tick, "interval", seconds=1, id="games")
     scheduler.add_job(rt.matchmaker.tick, "interval", seconds=1, id="matchmaking")
+    scheduler.add_job(rt.challenges.tick, "interval", seconds=1, id="challenges")
     scheduler.add_job(rt.tournaments.tick, "interval", seconds=2, id="tournaments")
     scheduler.start()
     rt.scheduler = scheduler

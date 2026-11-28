@@ -18,7 +18,7 @@ from ..game.record import append as append_record
 from ..game.record import format_action
 from ..game.rules import IllegalAction
 from ..games.service import load_game_row
-from .hub import Hub, color_room, game_room
+from .hub import Hub, color_room, game_room, user_room
 from .live import DB_RESULT, LiveGame
 
 log = logging.getLogger(__name__)
@@ -58,6 +58,7 @@ class GameManager:
         live = LiveGame.from_row(load_game_row(self.db, game_id), self.now, self.reconnect_timeout)
         with self._lock:
             live = self._games.setdefault(game_id, live)
+        self._emit_active_game(live, live.id)
         if live.game.over:  # партия закончилась по положению ещё до сбоя
             with live.lock:
                 self._finish(live)
@@ -224,6 +225,7 @@ class GameManager:
             with self._lock:
                 self._games.pop(live.id, None)
 
+        self._emit_active_game(live, None)
         by_player = {c["player_id"]: {"before": c["old_rating"], "after": c["new_rating"]} for c in changes}
         rating_changes = {color: by_player[uid] for color, uid in live.player_ids().items()}
         room = game_room(live.id)
@@ -231,6 +233,11 @@ class GameManager:
             self.hub.emit("game:update", live.update_json(live.game.history[-1]), to=room)
         self.hub.emit("game:over", {"id": live.id, "result": live.result_json(),
                                     "rating_changes": rating_changes, "clocks": live.clocks_json()}, to=room)
+
+    def _emit_active_game(self, live: LiveGame, game_id: int | None) -> None:
+        """Игроки узнают, что у них появилась (или закончилась) партия, в которую нужно вернуться."""
+        for uid in live.player_ids().values():
+            self.hub.emit("user:active_game", {"game_id": game_id}, to=user_room(uid))
 
     def is_playing(self, user_id: int) -> bool:
         return any(user_id in live.player_ids().values() for live in self.live_games())

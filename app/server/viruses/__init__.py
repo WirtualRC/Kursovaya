@@ -58,11 +58,13 @@ def _register_blueprints(app: Flask) -> None:
     from .admin.routes import bp as admin_bp
     from .auth.routes import bp as auth_bp
     from .games.routes import bp as games_bp
+    from .home import bp as home_bp
     from .maps.routes import bp as maps_bp
     from .profiles.routes import bp as profiles_bp
     from .tournaments.routes import bp as tournaments_bp
 
-    for bp in (auth_bp, profiles_bp, games_bp, maps_bp, tournaments_bp, admin_bp):
+    # home_bp раньше profiles_bp: путь /api/users/search не должен попасть в /api/users/<username>.
+    for bp in (auth_bp, home_bp, profiles_bp, games_bp, maps_bp, tournaments_bp, admin_bp):
         app.register_blueprint(bp)
 
 

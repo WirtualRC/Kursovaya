@@ -81,6 +81,7 @@ def game_json(row: dict) -> dict:
         "rating_changes": rating_changes,
         "tournament": None if row["tournament_id"] is None else {
             "id": row["tournament_id"], "name": row["tournament_name"], "round": row["round_number"]},
+        "annul_reason": row["annul_reason"],
     }
 
 

@@ -33,10 +33,12 @@ class Hub:
 
     # -- сокеты
 
-    def add(self, sid: str, user_id: int) -> None:
+    def add(self, sid: str, user_id: int | None) -> None:
+        """Новый сокет; user_id — None у гостя (он может только наблюдать за партиями)."""
         with self._lock:
             self._user_by_sid[sid] = user_id
-        self.enter(sid, user_room(user_id))
+        if user_id is not None:
+            self.enter(sid, user_room(user_id))
 
     def remove(self, sid: str) -> tuple[int | None, set[int]]:
         """Сокет закрыт: вернуть его пользователя и открытые в нём партии."""
@@ -50,6 +52,13 @@ class Hub:
     def is_online(self, user_id: int) -> bool:
         with self._lock:
             return user_id in self._user_by_sid.values()
+
+    def online_users(self) -> set[int]:
+        with self._lock:
+            return {uid for uid in self._user_by_sid.values() if uid is not None}
+
+    def online_count(self) -> int:
+        return len(self.online_users())
 
     # -- партии в сокете
 

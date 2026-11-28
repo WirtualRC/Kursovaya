@@ -150,6 +150,13 @@ class Matchmaker:
             "window": self.window(ticket),
         }, to=user_room(ticket.user_id))
 
+    def resend_status(self, user_id: int) -> None:
+        """Повторить состояние очереди (новый сокет пользователя должен знать, что поиск идёт)."""
+        with self._lock:
+            ticket = self._tickets.get(user_id)
+        if ticket is not None:
+            self._emit_status(ticket)
+
     def is_queued(self, user_id: int) -> bool:
         with self._lock:
             return user_id in self._tickets

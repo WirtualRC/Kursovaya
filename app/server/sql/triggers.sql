@@ -14,14 +14,27 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    IF OLD.status = 'annulled' THEN
+        RAISE EXCEPTION 'Партия % аннулирована и не изменяется', OLD.id;
+    END IF;
+
+    -- Завершённую или несостоявшуюся партию можно только аннулировать, остальное в ней не меняется.
     IF OLD.status IN ('finished', 'not_played') THEN
-        RAISE EXCEPTION 'Партия % уже завершена и не изменяется', OLD.id;
+        IF NEW.status <> 'annulled'
+           OR (NEW.map_id, NEW.initial_time, NEW.increment, NEW.started_at, NEW.finished_at,
+               NEW.result, NEW.end_reason, NEW.record)
+              IS DISTINCT FROM
+              (OLD.map_id, OLD.initial_time, OLD.increment, OLD.started_at, OLD.finished_at,
+               OLD.result, OLD.end_reason, OLD.record) THEN
+            RAISE EXCEPTION 'Партия % уже завершена и не изменяется', OLD.id;
+        END IF;
     END IF;
 
     IF NEW.status <> OLD.status AND NOT (
            (OLD.status = 'scheduled'   AND NEW.status IN ('map_choice', 'not_played'))
         OR (OLD.status = 'map_choice'  AND NEW.status = 'in_progress')
-        OR (OLD.status = 'in_progress' AND NEW.status = 'finished')) THEN
+        OR (OLD.status = 'in_progress' AND NEW.status = 'finished')
+        OR (OLD.status IN ('finished', 'not_played') AND NEW.status = 'annulled')) THEN
         RAISE EXCEPTION 'Недопустимый переход статуса партии: % → %', OLD.status, NEW.status;
     END IF;
 
@@ -194,7 +207,7 @@ BEGIN
     IF v_total <> 2 OR v_players <> 2 THEN
         RAISE EXCEPTION 'У партии % должно быть две записи об изменении рейтинга — по одной для каждого игрока', v_game.id;
     END IF;
-    IF v_game.status <> 'finished' THEN
+    IF v_game.status NOT IN ('finished', 'annulled') THEN
         RAISE EXCEPTION 'Изменения рейтинга есть только у завершённой партии (партия %)', v_game.id;
     END IF;
     RETURN NULL;

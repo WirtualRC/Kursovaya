@@ -106,8 +106,10 @@ def update(db: Database, user: dict, tournament_id: int, data: dict) -> None:
         tx.execute("SELECT set_tournament_maps(%s, %s)", (tournament_id, fields["map_ids"]))
 
 
-def can_cancel(user: dict, tournament: dict) -> bool:
+def can_cancel(user: dict | None, tournament: dict) -> bool:
     """Организатор отменяет турнир до начала, администратор — в любом незавершённом статусе."""
+    if user is None:
+        return False
     if user["role"] == "admin":
         return tournament["status"] in ("registration", "in_progress")
     return tournament["organizer_id"] == user["id"] and tournament["status"] == "registration"
@@ -128,11 +130,12 @@ def unregister(db: Database, user_id: int, tournament_id: int) -> None:
     db.execute("SELECT unregister_participant(%s, %s)", (tournament_id, user_id))
 
 
-def details(db: Database, tournament_id: int, user: dict) -> dict:
+def details(db: Database, tournament_id: int, user: dict | None) -> dict:
+    """Страница турнира; user — None у гостя."""
     t = get_tournament(db, tournament_id)
     organizer = db.fetch_one("SELECT id, username FROM users WHERE id = %s", (t["organizer_id"],))
     maps = db.fetch_all("""
-        SELECT m.id, m.name, m.size, m.kind, m.layout
+        SELECT m.id, m.name, m.size, m.kind, m.layout, m.author_id
         FROM tournament_maps AS tm JOIN maps AS m ON m.id = tm.map_id
         WHERE tm.tournament_id = %s ORDER BY m.size, m.name
     """, (tournament_id,))
@@ -162,8 +165,8 @@ def details(db: Database, tournament_id: int, user: dict) -> dict:
         "participants": participants,
         "rounds": _rounds(db, tournament_id, [p["id"] for p in participants]),
         "standings": standings,
-        "is_registered": any(p["id"] == user["id"] for p in participants),
-        "can_edit": t["organizer_id"] == user["id"] and t["status"] == "registration",
+        "is_registered": user is not None and any(p["id"] == user["id"] for p in participants),
+        "can_edit": user is not None and t["organizer_id"] == user["id"] and t["status"] == "registration",
         "can_cancel": can_cancel(user, t),
     }
 

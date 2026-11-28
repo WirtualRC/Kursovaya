@@ -11,7 +11,8 @@ from ..errors import NotFound
 
 RANKED_SQL = """
     SELECT u.id, u.username, u.rating,
-           (SELECT count(*) FROM rating_changes AS rc WHERE rc.user_id = u.id) AS games,
+           (SELECT count(*) FROM rating_changes AS rc JOIN games AS g ON g.id = rc.game_id
+            WHERE rc.user_id = u.id AND g.status = 'finished') AS games,
            rank() OVER (ORDER BY u.rating DESC) AS place
     FROM users AS u
     WHERE u.role = 'player' AND NOT u.blocked
@@ -56,7 +57,7 @@ def profile(db: Database, username: str, viewer_id: int | None) -> dict:
     history = db.fetch_all("""
         SELECT rc.game_id, g.finished_at AS at, rc.rating_after AS rating
         FROM rating_changes AS rc JOIN games AS g ON g.id = rc.game_id
-        WHERE rc.user_id = %s
+        WHERE rc.user_id = %s AND g.status = 'finished'
         ORDER BY g.finished_at, g.id
     """, (uid,))
     tournaments = db.fetch_all("""
@@ -86,7 +87,7 @@ def profile(db: Database, username: str, viewer_id: int | None) -> dict:
 def user_games(db: Database, username: str, limit: int, offset: int) -> dict:
     uid = find_user(db, username)["id"]
     rows = db.fetch_all("""
-        SELECT g.id, g.result, g.end_reason, g.finished_at,
+        SELECT g.id, g.status, g.result, g.end_reason, g.annul_reason, g.finished_at,
                CASE WHEN g.blue_id = %(u)s THEN 'blue' ELSE 'red' END AS color,
                o.id AS opponent_id, o.username AS opponent_name,
                coalesce(orc.rating_before, o.rating) AS opponent_rating,
@@ -100,12 +101,12 @@ def user_games(db: Database, username: str, limit: int, offset: int) -> dict:
         LEFT JOIN maps AS m ON m.id = g.map_id
         LEFT JOIN rounds AS r ON r.id = g.round_id
         LEFT JOIN tournaments AS t ON t.id = r.tournament_id
-        WHERE %(u)s IN (g.blue_id, g.red_id) AND g.status IN ('finished', 'not_played')
+        WHERE %(u)s IN (g.blue_id, g.red_id) AND g.status IN ('finished', 'not_played', 'annulled')
         ORDER BY g.finished_at DESC, g.id DESC
         LIMIT %(limit)s OFFSET %(offset)s
     """, {"u": uid, "limit": limit, "offset": offset})
     total = db.scalar("SELECT count(*) FROM games WHERE %(u)s IN (blue_id, red_id)"
-                      " AND status IN ('finished', 'not_played')", {"u": uid})
+                      " AND status IN ('finished', 'not_played', 'annulled')", {"u": uid})
 
     def outcome(row: dict) -> str:
         if row["result"] == "draw":
@@ -117,6 +118,8 @@ def user_games(db: Database, username: str, limit: int, offset: int) -> dict:
         "color": r["color"],
         "opponent": {"id": r["opponent_id"], "username": r["opponent_name"], "rating": r["opponent_rating"]},
         "outcome": outcome(r),
+        "annulled": r["status"] == "annulled",
+        "annul_reason": r["annul_reason"],
         "reason": r["end_reason"],
         "map": None if r["map_id"] is None else {"id": r["map_id"], "name": r["map_name"], "size": r["map_size"]},
         "finished_at": r["finished_at"],

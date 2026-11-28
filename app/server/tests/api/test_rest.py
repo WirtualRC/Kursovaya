@@ -79,12 +79,12 @@ def test_admin_maps_and_users(make_user, login, db):
     res = admin.post("/api/admin/maps", json={"name": "Сломанная", "layout": broken})
     assert res.status_code == 400 and "Схема поля" in res.json["error"]
 
-    map_id = admin.get("/api/admin/maps").json[0]["id"]
+    map_id = admin.get("/api/admin/maps").json["items"][0]["id"]
     assert admin.post(f"/api/admin/maps/{map_id}/disable").status_code == 200
-    assert admin.get("/api/admin/maps").json[0]["active"] is False
+    assert admin.get("/api/admin/maps").json["items"][0]["active"] is False
 
     assert admin.post(f"/api/admin/users/{target['id']}/block").status_code == 200
-    users = {u["username"]: u for u in admin.get("/api/admin/users?q=vic").json}
+    users = {u["username"]: u for u in admin.get("/api/admin/users?q=vic").json["items"]}
     assert users["victim"]["blocked"] is True
     me = db.scalar("SELECT id FROM users WHERE username = 'boss'")
     assert admin.post(f"/api/admin/users/{me}/block").status_code == 400
