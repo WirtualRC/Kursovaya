@@ -32,6 +32,7 @@ class Realtime:
     matchmaker: Matchmaker
     tournaments: TournamentDirector
     challenges: Challenges
+    offline_grace: float = 0
     scheduler: BackgroundScheduler | None = None
 
 
@@ -49,6 +50,7 @@ def init_realtime(app: Flask, now: Callable[[], float] = time.time) -> Realtime:
         matchmaker=matchmaker,
         tournaments=TournamentDirector(db, hub, games, cfg["NO_SHOW_TIMEOUT"], cfg["MAP_CHOICE_TIMEOUT"], now=now),
         challenges=Challenges(db, hub, games, matchmaker, cfg["CHALLENGE_TTL"], now=now),
+        offline_grace=cfg["OFFLINE_GRACE"],
     )
     app.extensions["realtime"] = rt
     register_events(rt)

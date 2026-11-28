@@ -39,6 +39,7 @@ def app(_schema_db):
         "RECONNECT_TIMEOUT": 60,
         "NO_SHOW_TIMEOUT": 300,
         "MAP_CHOICE_TIMEOUT": 30,
+        "OFFLINE_GRACE": 0,
     })
     yield app
     app.extensions["db"].close()

@@ -200,3 +200,20 @@ def test_active_game_is_pushed(rt, clock, make_user, pool_map, sock):
     assert events(alice, "user:active_game")[-1] == {"game_id": live.id}
     rt.games.resign(1, live.id)
     assert events(alice, "user:active_game")[-1] == {"game_id": None}
+
+
+def test_reload_keeps_challenges_and_queue(duel, rt, sock):
+    """Перезагрузка страницы (сокет закрылся и сразу открылся) не отменяет вызовы."""
+    import time
+
+    alice, bob = duel
+    rt.offline_grace = 0.3
+    c = alice.emit("challenge:send", {"username": "bob", "random_size": 10}, callback=True)["challenge"]
+    bob.disconnect()
+    sock("bob")  # вернулся сразу
+    time.sleep(0.5)
+    assert rt.challenges.pending(2)["incoming"][0]["id"] == c["id"]
+
+    alice.disconnect()  # ушла совсем — после паузы вызов отменяется
+    time.sleep(0.5)
+    assert rt.challenges.pending(2) == {"incoming": [], "outgoing": []}
