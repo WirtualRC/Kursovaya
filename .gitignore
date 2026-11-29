@@ -221,5 +221,8 @@ __marimo__/
 ui/
 prototype/
 .claude/
-CLAUDE.md
 .mcp.json
+
+# Node / клиент
+node_modules/
+app/client/dist/
