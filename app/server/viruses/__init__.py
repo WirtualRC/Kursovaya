@@ -51,6 +51,11 @@ def create_app(overrides: dict | None = None) -> Flask:
     from .realtime import init_realtime
 
     init_realtime(app)
+
+    # Игра против бота crossfish — отдельная возможность, без базы данных (viruses/bot).
+    from .bot import init_bot
+
+    init_bot(app)
     return app
 
 

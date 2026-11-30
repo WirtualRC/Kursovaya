@@ -35,6 +35,7 @@ export function Loader({ loading, error, notFound = "Не найдено", child
 /** Имя пользователя — ссылка на профиль. */
 export function UserLink({ user, newTab = false }) {
   if (!user) return <span className="muted">—</span>;
+  if (user.bot) return <span className="user-link">{user.username}</span>; // бот: страницы профиля нет
   return (
     <Link className="user-link" to={`/users/${encodeURIComponent(user.username)}`} target={newTab ? "_blank" : undefined}>
       {user.username}

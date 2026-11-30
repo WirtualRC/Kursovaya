@@ -7,6 +7,7 @@ import Layout from "./components/Layout.jsx";
 import { LoginPage, RegisterPage } from "./pages/AuthPages.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import PlayPage from "./pages/PlayPage.jsx";
+import BotGamePage from "./bot/BotGamePage.jsx";
 import GamePage from "./pages/game/GamePage.jsx";
 import ReplayPage from "./pages/game/ReplayPage.jsx";
 import WatchPage from "./pages/WatchPage.jsx";
@@ -45,6 +46,7 @@ export default function App() {
                 <Route path="/tournaments/:id" element={<TournamentPage />} />
                 <Route element={<RequireAuth />}>
                   <Route path="/play" element={<PlayPage />} />
+                  <Route path="/bot/:id" element={<BotGamePage />} />
                   <Route path="/tournaments/new" element={<TournamentFormPage />} />
                   <Route path="/tournaments/:id/edit" element={<TournamentFormPage />} />
                   <Route path="/maps" element={<MyMapsPage />} />

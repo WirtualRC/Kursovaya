@@ -9,6 +9,7 @@ import { formatDuration, formatTimeControl } from "../game/format.js";
 import { useChallenges } from "../challenges/ChallengesContext.jsx";
 import PlayerSearch from "../challenges/PlayerSearch.jsx";
 import { choiceFromStatus, choicePayload, poolChoice, queueMapLabel, randomChoice, sameChoice } from "../challenges/challenges.js";
+import BotCard from "../bot/BotCard.jsx";
 import "../styles/play.css";
 
 function Check() {
@@ -212,6 +213,8 @@ export default function PlayPage() {
               <p className="muted play-panel__text">Рейтинговая партия с конкретным соперником. Он должен быть в сети и ответить за минуту.</p>
               <PlayerSearch onPick={(u) => openComposer(u, choice)} />
             </section>
+
+            <BotCard />
           </aside>
 
           <section className="play-layout__pool">

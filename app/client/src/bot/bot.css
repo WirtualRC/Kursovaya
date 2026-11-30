@@ -1,0 +1,32 @@
+/* Игра против бота crossfish: карточка на экране «Играть» и оценка на экране партии. */
+
+.bot-card__row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 12px; }
+.bot-card__label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.input.bot-card__select { width: auto; min-width: 120px; padding: 5px 8px; }
+.bot-card__return { margin-bottom: 12px; }
+.bot-card .btn--primary { margin-top: 4px; }
+
+.bot-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--panel-2); border-radius: 8px; padding: 3px; }
+.bot-seg__item {
+  border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 13px;
+  padding: 5px 10px; border-radius: 6px; cursor: pointer;
+}
+.bot-seg__item:hover:not(:disabled) { color: var(--text); }
+.bot-seg__item--on, .bot-seg__item--on:hover:not(:disabled) { background: #ffffff18; color: var(--text); }
+.bot-seg__item:disabled { opacity: .4; cursor: not-allowed; }
+
+.bot-eval { padding: 10px 18px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.bot-eval__head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.bot-eval__thinking { color: var(--text); animation: bot-pulse 1.2s ease-in-out infinite; }
+.bot-eval__bar { height: 6px; border-radius: 3px; background: var(--red); overflow: hidden; }
+.bot-eval__bar span { display: block; height: 100%; background: var(--blue); transition: width .3s ease; }
+.bot-eval__text { margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+@keyframes bot-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .bot-eval__thinking { animation: none; }
+  .bot-eval__bar span { transition: none; }
+}
+
+/* С карточкой бота боковая колонка выше окна: закреплённой (sticky) её низ было бы не прокрутить. */
+.play-layout__aside:has(.bot-card) { position: static; }
