@@ -124,17 +124,32 @@ def test_resign_and_new_game_replaces_old(bots):
     assert bots.active_game(1) == second.id
 
 
-def test_timeout_on_tick(bots):
+def test_no_time_limit(bots):
+    """Часов нет: сколько бы ни думал человек, партия не кончается по времени."""
     now = [0.0]
     bots.now = lambda: now[0]
     bg = bots.create(1, 10, "easy", "blue", use_net=False)
-    bg.game._clocks["blue"].now = lambda: now[0]
-    bots.act(1, bg.id, sorted(bg.game.legal_cells())[0])  # часы синих пошли
-    now[0] += 10_000
+    bg.game._clocks["blue"].now = bg.game._clocks["red"].now = lambda: now[0]
+    bots.act(1, bg.id, sorted(bg.game.legal_cells())[0])
+    now[0] += 10 * 24 * 3600  # десять суток раздумий
     bots.tick()
-    assert bg.game.result.reason == "timeout"
-    # Завершённая партия убирается не сразу, а через KEEP_FINISHED_SECONDS.
-    now[0] += mgr.KEEP_FINISHED_SECONDS + 1
+    assert not bg.game.over
+    bots.act(1, bg.id, sorted(bg.game.legal_cells())[0])
+    assert len(bg.game.history) == 2
+    s = bg.state()
+    assert s["clocks"] is None and s["initial_time"] is None
+    assert all(a["clock"] is None for a in s["actions"])
+
+
+def test_finished_game_is_removed_later(bots):
+    now = [0.0]
+    bots.now = lambda: now[0]
+    bg = bots.create(1, 10, "easy", "blue", use_net=False)
+    bots.resign(1, bg.id)
+    now[0] += mgr.KEEP_FINISHED_SECONDS - 1
+    bots.tick()
+    assert bots.get(1, bg.id) is bg
+    now[0] += 2
     bots.tick()
     with pytest.raises(NotFound):
         bots.get(1, bg.id)

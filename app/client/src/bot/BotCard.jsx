@@ -69,7 +69,7 @@ export default function BotCard() {
   return (
     <section className="card play-panel bot-card">
       <h2>Сыграть с ботом</h2>
-      <p className="muted play-panel__text">Партия против движка Crossfish на случайной карте. Рейтинг не меняется.</p>
+      <p className="muted play-panel__text">Партия против движка Crossfish на случайной карте, без ограничения по времени. Рейтинг не меняется.</p>
       {error && <ErrorBox>{error}</ErrorBox>}
       {status && !available && (
         <p className="muted play-panel__text">Бот недоступен: на сервере не установлен движок crossfish.</p>

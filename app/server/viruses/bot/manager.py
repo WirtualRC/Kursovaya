@@ -17,7 +17,7 @@ from typing import Callable, Optional
 
 from ..errors import AppError, Conflict, Forbidden, NotFound
 from ..game.mapgen import generate_layout
-from ..game.rules import BLUE, COLORS, RED, SIZES, TIME_CONTROL, Action, Game, IllegalAction, Layout, opponent
+from ..game.rules import BLUE, COLORS, RED, SIZES, Action, Game, IllegalAction, Layout, opponent
 from . import engine as eng
 
 log = logging.getLogger(__name__)
@@ -25,6 +25,9 @@ log = logging.getLogger(__name__)
 BOT_NAME = "Crossfish"
 # Ход бота не быстрее этого, чтобы три действия серии было видно по очереди.
 MIN_ACTION_SECONDS = 0.45
+# Партии с ботом идут без часов: правилам (rules.Game) нужно время — даём заведомо
+# недостижимое, а клиенту часы не отправляем (clocks = None).
+NO_CLOCK_SECONDS = 10 ** 9
 # Сколько хранить завершённую партию (её можно досмотреть после перезагрузки страницы).
 KEEP_FINISHED_SECONDS = 15 * 60
 
@@ -35,7 +38,7 @@ def room(game_id: int) -> str:
 
 def action_json(a: Action) -> dict:
     return {"n": a.number, "series": a.series, "color": a.color, "cell": list(a.cell),
-            "kind": a.kind, "clock": a.clock}
+            "kind": a.kind, "clock": None}  # часов нет
 
 
 @dataclass
@@ -63,9 +66,6 @@ class BotGame:
         return {"level": self.level, "level_name": eng.LEVELS[self.level][0], "eval": self.engine.eval_kind,
                 "thinking": self.thinking, "blue_win_prob": self.win_prob, "depth": self.depth}
 
-    def clocks_json(self) -> dict:
-        return {c: {"left": round(self.game.time_left(c), 2), "running": self.game.clock_running(c)} for c in COLORS}
-
     def result_json(self) -> Optional[dict]:
         r = self.game.result
         return None if r is None else {"winner": r.winner, "reason": r.reason}
@@ -78,16 +78,15 @@ class BotGame:
     def state(self) -> dict:
         """GameView (как у обычной партии) с полем bot."""
         size = self.layout["size"]
-        initial, increment = TIME_CONTROL[size]
         return {
             "id": self.id,
             "status": "finished" if self.game.over else "in_progress",
             "blue": self.player(BLUE),
             "red": self.player(RED),
             "map": {"id": None, "name": None, "size": size, "kind": "random", "layout": self.layout,
-                    "initial_time": initial, "increment": increment, "author_id": None},
-            "initial_time": initial,
-            "increment": increment,
+                    "initial_time": None, "increment": None, "author_id": None},
+            "initial_time": None,  # без контроля времени
+            "increment": None,
             "actions": [action_json(a) for a in self.game.history],
             "result": self.result_json(),
             "rating_changes": None,
@@ -95,7 +94,7 @@ class BotGame:
             "turn": self.game.turn,
             "series": self.game.series,
             "actions_left": self.game.actions_left,
-            "clocks": self.clocks_json(),
+            "clocks": None,
             "you": self.you,
             "connection": None,
             "draw_offer": None,
@@ -104,7 +103,7 @@ class BotGame:
 
     def update_json(self, a: Action) -> dict:
         return {"id": self.id, "action": action_json(a), "turn": self.game.turn, "series": self.game.series,
-                "actions_left": self.game.actions_left, "clocks": self.clocks_json(), "bot": self.bot_json()}
+                "actions_left": self.game.actions_left, "clocks": None, "bot": self.bot_json()}
 
 
 class BotGames:
@@ -153,9 +152,8 @@ class BotGames:
 
         layout = generate_layout(size)
         layout_obj = Layout.from_dict(layout)
-        initial, increment = TIME_CONTROL[size]
         bg = BotGame(id=next(self._ids), user_id=user_id, you=color, level=level, layout=layout,
-                     game=Game(layout_obj, initial, increment, now=self.now),
+                     game=Game(layout_obj, NO_CLOCK_SECONDS, 0, now=self.now),
                      engine=eng.Engine(layout_obj, use_net), started_at=self.now())
         with self._lock:
             self._games[bg.id] = bg
@@ -204,9 +202,6 @@ class BotGames:
         with bg.lock:
             if bg.game.over:
                 raise Conflict("Партия завершена")
-            if bg.game.check_timeout():
-                self._finish(bg)
-                raise Conflict("Время истекло")
             if bg.game.turn != bg.you:
                 raise Conflict("Сейчас ходит бот")
             try:
@@ -258,9 +253,7 @@ class BotGames:
             self.start_task(self._bot_loop, bg)
 
     def _budget_ms(self, bg: BotGame) -> int:
-        ms = eng.LEVELS[bg.level][1]
-        left = bg.game.time_left(bg.bot_color)
-        return max(30, min(ms, int(left * 1000 / 40)))
+        return eng.LEVELS[bg.level][1]  # часов нет: время на действие — только по уровню
 
     def _bot_loop(self, bg: BotGame) -> None:
         """Бот делает действия, пока у него серия. Поиск идёт без замка партии.
@@ -268,8 +261,6 @@ class BotGames:
         try:
             while True:
                 with bg.lock:
-                    if bg.game.check_timeout():
-                        self._finish(bg)
                     if bg.game.over or bg.game.turn != bg.bot_color:
                         bg.thinking = False
                         return
@@ -288,7 +279,7 @@ class BotGames:
                     bg.win_prob, bg.depth = thought.blue_win_prob, thought.depth
                     try:
                         action = bg.game.act(thought.move)
-                    except IllegalAction:  # например, у бота кончилось время
+                    except IllegalAction:  # ход движка не принят правилами (не должно случаться)
                         bg.thinking = False
                         if bg.game.over:
                             self._finish(bg)
@@ -310,17 +301,15 @@ class BotGames:
         if bg.finished_at is not None:
             return
         bg.finished_at = self.now()
-        self.emit("bot:over", {"id": bg.id, "result": bg.result_json(), "clocks": bg.clocks_json(),
+        self.emit("bot:over", {"id": bg.id, "result": bg.result_json(), "clocks": None,
                                "bot": bg.bot_json()}, room(bg.id))
 
     def tick(self) -> None:
-        """Раз в секунду: время на часах и уборка давно завершённых партий."""
+        """Раз в секунду: уборка давно завершённых партий (часов в партиях с ботом нет)."""
         with self._lock:
             games = list(self._games.values())
         for bg in games:
             with bg.lock:
-                if not bg.game.over and bg.game.check_timeout():
-                    self._finish(bg)
                 if bg.finished_at is not None and self.now() - bg.finished_at > KEEP_FINISHED_SECONDS:
                     with self._lock:
                         self._games.pop(bg.id, None)

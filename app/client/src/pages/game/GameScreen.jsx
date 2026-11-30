@@ -79,7 +79,8 @@ export default function GameScreen({
             {title}
           </div>
           <div className="panel__meta">
-            {mapLabel(map)} · {formatTimeControl(game.initial_time, game.increment)}
+            {mapLabel(map)}
+            {game.initial_time != null && <> · {formatTimeControl(game.initial_time, game.increment)}</>}
             {game.tournament && (
               <>
                 {" · "}
